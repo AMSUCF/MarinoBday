@@ -1,0 +1,59 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { loadAll } = require('./helpers');
+const TM = loadAll();
+const I = TM.input;
+
+test('ArrowLeft, KeyA map to left; ArrowRight, KeyD to right', () => {
+  for (const [code, key] of [['ArrowLeft', 'left'], ['KeyA', 'left'], ['ArrowRight', 'right'], ['KeyD', 'right']]) {
+    const s = I.create();
+    assert.strictEqual(I.sample(s)[key], false);
+    I.keydown(s, code);
+    assert.strictEqual(I.sample(s)[key], true);
+    assert.strictEqual(I.sample(s)[key], true, 'held stays true');
+    I.keyup(s, code);
+    assert.strictEqual(I.sample(s)[key], false);
+  }
+});
+
+test('Space, ArrowUp and KeyW give jumpPressed for one sample only', () => {
+  for (const code of ['Space', 'ArrowUp', 'KeyW']) {
+    const s = I.create();
+    I.keydown(s, code);
+    assert.strictEqual(I.sample(s).jumpPressed, true, code);
+    assert.strictEqual(I.sample(s).jumpPressed, false, code);
+  }
+});
+
+test('key repeat (keydown twice without keyup) does not re-fire jumpPressed', () => {
+  const s = I.create();
+  I.keydown(s, 'Space');
+  I.sample(s);
+  I.keydown(s, 'Space');
+  assert.strictEqual(I.sample(s).jumpPressed, false);
+  I.keyup(s, 'Space');
+  I.keydown(s, 'Space');
+  assert.strictEqual(I.sample(s).jumpPressed, true);
+});
+
+test('blur releases held keys', () => {
+  const s = I.create();
+  I.keydown(s, 'ArrowRight');
+  I.keydown(s, 'KeyA');
+  I.keydown(s, 'Space');
+  I.blur(s);
+  const r = I.sample(s);
+  assert.strictEqual(r.left, false);
+  assert.strictEqual(r.right, false);
+  assert.strictEqual(r.jumpPressed, false);
+});
+
+test('KeyN, KeyR, KeyM, KeyF are one-shot', () => {
+  for (const [code, key] of [['KeyN', 'skip'], ['KeyR', 'restart'], ['KeyM', 'mute'], ['KeyF', 'fullscreen']]) {
+    const s = I.create();
+    I.keydown(s, code);
+    I.keydown(s, code);
+    assert.strictEqual(I.sample(s)[key], true, code);
+    assert.strictEqual(I.sample(s)[key], false, code);
+  }
+});

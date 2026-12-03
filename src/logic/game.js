@@ -99,6 +99,17 @@
     return events;
   }
 
-  TM.game = { create: create, step: step };
+  // Begin at scene sceneIndex (0-based) with both crowds filled as if every
+  // earlier scene had been completed.
+  function startAt(game, sceneIndex) {
+    game.crowdA = []; game.crowdB = [];
+    for (var i = 0; i < sceneIndex; i++) {
+      game.scenes[i].a.people.forEach(function (p) { game.crowdA.push(p.id); });
+      game.scenes[i].b.people.forEach(function (p) { game.crowdB.push(p.id); });
+    }
+    startScene(game, sceneIndex);
+  }
+
+  TM.game = { create: create, step: step, startAt: startAt };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

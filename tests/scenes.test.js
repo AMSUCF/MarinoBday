@@ -1,0 +1,80 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { loadAll, parseScript } = require('./helpers');
+const TM = loadAll();
+const C = TM.C;
+const IDLE = { left: false, right: false, jumpPressed: false, skip: false, restart: false };
+
+test('every scene parses on both sides', () => {
+  assert.ok(TM.scenes.length >= 2);
+  for (const s of TM.scenes) {
+    for (const side of ['a', 'b']) {
+      const level = TM.level.parse(s[side].rows);
+      assert.strictEqual(s[side].people.length, level.people.length, `scene ${s.id} ${side}`);
+      assert.ok(level.people.length >= 1 && level.people.length <= 2);
+    }
+    assert.strictEqual(TM.level.parse(s.a.rows).people.length, TM.level.parse(s.b.rows).people.length);
+    assert.strictEqual(typeof s.solution, 'string');
+  }
+});
+
+test('every person id exists in TM.cast on the matching side, with greet and thanks lines', () => {
+  for (const s of TM.scenes) {
+    for (const side of ['a', 'b']) {
+      for (const p of s[side].people) {
+        assert.ok(TM.cast[p.id], `cast has ${p.id}`);
+        assert.strictEqual(TM.cast[p.id].side, side, `${p.id} side`);
+        assert.ok(p.greet && p.greet.length > 0, `${p.id} greet`);
+        assert.ok(p.thanks && p.thanks.length > 0, `${p.id} thanks`);
+      }
+    }
+  }
+});
+
+test('the two sides of a scene differ in at least 2 and at most 40 tile cells', () => {
+  for (const s of TM.scenes) {
+    const a = TM.level.parse(s.a.rows).tiles, b = TM.level.parse(s.b.rows).tiles;
+    let diff = 0;
+    for (let r = 0; r < C.ROWS; r++) for (let c = 0; c < C.COLS; c++) if (a[r][c] !== b[r][c]) diff++;
+    assert.ok(diff >= 2 && diff <= 40, `scene ${s.id} differs in ${diff} cells`);
+  }
+});
+
+function begun(index) {
+  const g = TM.game.create(TM.scenes);
+  TM.game.startAt(g, index);
+  return g;
+}
+
+test("each scene's solution finishes both strips before the assist", () => {
+  TM.scenes.forEach((s, i) => {
+    const g = begun(i);
+    const inputs = parseScript(s.solution);
+    let frames = 0;
+    for (const input of inputs) {
+      if (g.phase !== 'scene') break;
+      TM.game.step(g, input, C.DT);
+      frames++;
+    }
+    assert.ok(g.a.done && g.b.done || g.phase === 'outro', `scene ${s.id} not finished by its solution`);
+    assert.ok(!g.assist, `scene ${s.id} needed the assist`);
+    assert.ok(frames / 60 <= 34, `scene ${s.id} solution took ${frames / 60} s`);
+  });
+});
+
+test('each scene finishes with no input at all within 48 seconds', () => {
+  TM.scenes.forEach((s, i) => {
+    const g = begun(i);
+    let t = 0;
+    while (g.phase === 'scene' && t < 48) { TM.game.step(g, IDLE, C.DT); t += C.DT; }
+    assert.notStrictEqual(g.phase, 'scene', `scene ${s.id} still running at 48 s`);
+  });
+});
+
+test('scene ids are unique, ascending and within 1..7', () => {
+  const ids = TM.scenes.map(s => s.id);
+  ids.forEach((id, i) => {
+    assert.ok(Number.isInteger(id) && id >= 1 && id <= 7, `id ${id}`);
+    if (i > 0) assert.ok(id > ids[i - 1], 'ascending and unique');
+  });
+});

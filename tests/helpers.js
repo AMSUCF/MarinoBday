@@ -11,6 +11,13 @@ const SRC_FILES = [
   'src/logic/game.js',
   'src/render/font.js',
   'src/data/text.js',
+  'src/logic/input.js',
+  'src/logic/loop.js',
+  'src/data/cast.js',
+  'src/data/scenes/s1.js',
+  'src/data/scenes/s7.js',
+  'src/render/draw.js',
+  'src/render/view.js',
 ];
 
 function loadAll() {

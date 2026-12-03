@@ -241,3 +241,15 @@ test('finale ignores jump for 4 seconds, then reloads to title with empty crowds
   assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }]);
   assert.deepStrictEqual(g.a.crowd, []);
 });
+
+test('startAt begins a scene with both crowds filled from earlier scenes in order', () => {
+  const scenes = [easy(1, 'p1', 'q1'), easy(2, 'p2', 'q2'), easy(3, 'p3', 'q3')];
+  const g = TM.game.create(scenes);
+  TM.game.startAt(g, 2);
+  assert.strictEqual(g.phase, 'scene');
+  assert.strictEqual(g.index, 2);
+  assert.deepStrictEqual(g.a.crowd, ['p1', 'p2']);
+  assert.deepStrictEqual(g.b.crowd, ['q1', 'q2']);
+  TM.game.startAt(g, 0);
+  assert.deepStrictEqual(g.a.crowd, []);
+});
