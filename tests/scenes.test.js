@@ -97,9 +97,8 @@ test('each side uses at least three distinct platform rows', () => {
 });
 
 // Pickups are generic: Mark hands one to the first person he touches, so a
-// pickup close to any person is a shortcut. Scene 7 predates this rule (each
-// hat sits a few tiles from the other person) and is exempt.
-const PICKUP_DISTANCE_EXEMPT = [7];
+// pickup close to any person is a shortcut. No scene is exempt now.
+const PICKUP_DISTANCE_EXEMPT = [];
 test('in every scene each pickup is at least 15 tiles (|dx| + |dy|) from the nearest person on its side', () => {
   for (const s of TM.scenes) {
     if (PICKUP_DISTANCE_EXEMPT.includes(s.id)) continue;
