@@ -203,6 +203,29 @@
     else { R(ctx, x + 2, y, 1, 2, '#c06040'); R(ctx, x + 4, y, 1, 2, '#c06040'); }
   }
 
+  // A crossing (env.bleed.pigSignInA): a round shop sign hung from a bracket
+  // on the right building, beside the record shop, with the Journal's
+  // upside-down pig on it.
+  function pigSign(ctx, ox) {
+    var x = ox + 604, y = 111;
+    R(ctx, x - 9, 97, 2, 6, INK);
+    R(ctx, x - 9, 100, 17, 1, INK);
+    R(ctx, x - 3, 101, 1, 3, INK); R(ctx, x + 3, 101, 1, 3, INK);
+    TM.bleed.pig(ctx, x, y, INK, WHITE);
+  }
+
+  // Where a stroller's head is, for a line borrowed from B (the view shows
+  // it over them): the first one in view.
+  var AT = { x: 0, top: 134 };
+  function bystander(env) {
+    var t = env.t || 0, ox = D.shift(env.markX, 0.05);
+    for (var i = 0; i < STROLLERS.length; i++) {
+      var p = STROLLERS[i], x = Math.round(ox + ((p[0] + t * p[1]) % 760 + 760) % 760 - 60);
+      if (x > 30 && x < 610) { AT.x = x; return AT; }
+    }
+    return null;
+  }
+
   // The sun's light down the street.
   function rays(c) {
     D.alpha(c, 0.08, function () {
@@ -229,7 +252,7 @@
     }
   }
 
-  TM.sets.define('a5', {
+  var set = TM.sets.define('a5', {
     label: '#2a2030', caption: '#ffffff', captionShadow: '#2a2030', greet: '#fff3c6',
     tile: {
       solid: '#5a4652', top: '#e0a080', seam: '#4a3844', oneWay: '#2e2632', oneTop: GOLD,
@@ -242,6 +265,7 @@
         { factor: 0.03, draw: function (c) { left(c); right(c); }, after: function (ctx, env, K, ox) {
           var t = env.t || 0;
           flag(ctx, t, ox);
+          if (env.bleed && env.bleed.pigSignInA) pigSign(ctx, ox);
           strings(ctx, t, ox, 1);
         } },
         { factor: 0.05, draw: street, after: function (ctx, env, K, ox) {
@@ -254,5 +278,6 @@
     },
     frontLayers: function () { return [{ factor: 0, draw: rays, after: motes }]; }
   });
+  set.bystander = bystander;
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -297,6 +297,37 @@
     }
   }
 
+  // Crossings. env.bleed.pigSignInA: a round shop sign with the Journal's
+  // upside-down pig on the brick building, right of its lettering.
+  // env.bleed.themeSwap: a small banner in the other conference's colours,
+  // "Adapt | abilities", hung across Notre-Dame's front between the towers
+  // (in the far layer's haze).
+  function pigSign(ctx, ox) {
+    var x = ox + 540, y = 46;
+    R(ctx, x - 1, y - 10, 3, 2, DARK);
+    TM.bleed.pig(ctx, x, y, DARK, WHITE);
+  }
+  var THEME = null;   // the banner's lines, wrapped once
+  function themeBanner(ctx, ox) {
+    if (!THEME) THEME = TM.font.wrap(P.theme, 56, 1);
+    var x = ox + 42, y = 60, w = 60, h = THEME.length * 9 + 5;
+    R(ctx, x, y, w, h, '#4a62a0');
+    R(ctx, x, y, w, 1, '#e8a070'); R(ctx, x, y + h - 1, w, 1, '#e8a070');
+    for (var k = 0; k < THEME.length; k++) centred(ctx, THEME[k], x + w / 2, y + 3 + k * 9, '#ffbcd8');
+  }
+
+  // Where a stroller's head is, for a line borrowed from B (the view shows
+  // it over them): the first one in view.
+  var AT = { x: 0, top: 136 };
+  function bystander(env) {
+    var t = env.t || 0, ox = D.shift(env.markX, 0.065);
+    for (var i = 0; i < STROLLERS.length; i++) {
+      var p = STROLLERS[i], x = Math.round(ox + ((p[0] + t * p[1]) % 760 + 760) % 760 - 60);
+      if (x > 30 && x < 610) { AT.x = x; return AT; }
+    }
+    return null;
+  }
+
   function motes(ctx, env) {
     var t = env.t || 0;
     for (var i = 0; i < 8; i++) {
@@ -305,7 +336,7 @@
     }
   }
 
-  TM.sets.define('a7', {
+  var set = TM.sets.define('a7', {
     label: '#2a2430', caption: '#ffffff', captionShadow: '#2a2430', greet: '#fff1c4',
     tile: {
       solid: '#4a3a40', top: '#f0b070', seam: '#3c2e34', oneWay: '#2f6d5a', oneTop: '#8fe0b8',
@@ -314,7 +345,7 @@
     layers: function () {
       return [
         { factor: 0, draw: sky, after: function (ctx, env) { birds(ctx, env.t || 0); } },
-        { factor: 0.012, draw: far },
+        { factor: 0.012, draw: far, after: function (ctx, env, K, ox) { if (env.bleed && env.bleed.themeSwap) themeBanner(ctx, ox); } },
         { factor: 0.025, draw: river, after: function (ctx, env, K, ox) {
           var t = env.t || 0;
           boat(ctx, t, ox);
@@ -322,7 +353,10 @@
           if (Math.floor(t * 3) % 2) R(ctx, ox + 340, 138, 6, 1, SUN); else R(ctx, ox + 372, 136, 5, 1, SUN);
         } },
         { factor: 0.045, draw: chapel, after: function (ctx, env, K, ox) { ships(ctx, env.t || 0, ox); } },
-        { factor: 0.045, draw: chinatown, after: function (ctx, env, K, ox) { lanterns(ctx, env.t || 0, ox); } },
+        { factor: 0.045, draw: chinatown, after: function (ctx, env, K, ox) {
+          lanterns(ctx, env.t || 0, ox);
+          if (env.bleed && env.bleed.pigSignInA) pigSign(ctx, ox);
+        } },
         { factor: 0.065, draw: function (c) { street(c); flowers(c); stopSign(c); },
           after: function (ctx, env, K, ox) { strollers(ctx, env.t || 0, ox); } }
       ];
@@ -330,5 +364,6 @@
     // Low sun rays and rising dust.
     frontLayers: function () { return [{ factor: 0, draw: rays, after: motes }]; }
   });
+  set.bystander = bystander;
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

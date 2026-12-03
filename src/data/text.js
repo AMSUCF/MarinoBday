@@ -15,6 +15,14 @@
     reload: 'Reload',
     finaleCaption: 'IMG_20180816_143112.jpg',
 
+    // Crossings (src/render/bleed.js): the three who are in both programs,
+    // as B's boards list them, and lines B's agents say, borrowed by a
+    // bystander in A (one per scene, by scene index).
+    crossings: {
+      names: ['Hartmut', 'Alex', 'John'],
+      lines: ['Who sent you?', 'How does that make you feel?', 'Open to minor revisions.', 'Findings are barely findings.']
+    },
+
     // Memory B's news ticker on the divider: the Journal's running jokes mixed
     // with the program. It is set in capitals inside 8 px, so no line may
     // use a letter that hangs below the baseline (no commas or semicolons).

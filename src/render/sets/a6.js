@@ -196,6 +196,18 @@
     }
   }
 
+  // A crossing (env.bleed.pigSignInA): a sticker on the bar's back panel
+  // under the bottom shelf, the Journal's upside-down pig.
+  function pigSticker(ctx) { TM.bleed.pig(ctx, 510, 133, '#c8605a', '#fff0e0'); }
+
+  // Where a head at the long table is, for a line borrowed from B (the
+  // view shows it over them): the fifth seat.
+  var AT = { x: 0, top: 125 };
+  function bystander(env) {
+    AT.x = D.shift(env.markX, 0.04) + 4 + 8 + 4 * 15;
+    return AT;
+  }
+
   // Warm light from the lamps over the table and the bar.
   function warm(c) {
     for (var i = 0; i < PENDANTS.length; i++) {
@@ -229,7 +241,7 @@
     }
   }
 
-  TM.sets.define('a6', {
+  var set = TM.sets.define('a6', {
     label: '#ffd2b0', caption: '#ffffff', captionShadow: '#140609', greet: '#ffd070',
     tile: {
       solid: '#3a1418', top: '#e0583e', seam: '#260c10', oneWay: '#5a1c1a', oneTop: '#ffb070',
@@ -237,7 +249,7 @@
     },
     layers: function () {
       return [
-        { factor: 0, draw: room },
+        { factor: 0, draw: room, after: function (ctx, env) { if (env.bleed && env.bleed.pigSignInA) pigSticker(ctx); } },
         { factor: 0.01, draw: curtain, after: function (ctx, env, K, ox) {
           chase(ctx, env.t || 0, ox);
           mirror(ctx, env.t || 0, ox);
@@ -257,5 +269,6 @@
       } }];
     }
   });
+  set.bystander = bystander;
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

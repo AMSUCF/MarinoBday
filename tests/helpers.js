@@ -26,6 +26,7 @@ const SRC_FILES = [
   'src/render/agents.js',
   'src/render/crowd.js',
   'src/render/looks.js',
+  'src/render/bleed.js',
   'src/render/setkit.js',
   'src/render/sets/a1.js',
   'src/render/sets/a2.js',

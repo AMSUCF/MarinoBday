@@ -192,7 +192,9 @@
     finaleCues(before);
     gameTime += C.DT;
   }
-  function paint() { TM.view.draw(ctx, game, { time: gameTime }); }
+  // Debug: ?bleed=all shows every crossing between the strips in any scene.
+  var viewEnv = { time: 0, bleed: params.get('bleed') };
+  function paint() { viewEnv.time = gameTime; TM.view.draw(ctx, game, viewEnv); }
 
   // Debug: ?still=SECONDS advances with no input, draws one frame and stops.
   var still = parseFloat(params.get('still'));

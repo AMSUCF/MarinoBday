@@ -181,6 +181,28 @@
     R(ctx, cx + 8, cy - 1, 2, 1, dark); R(ctx, cx + 9, cy - 3, 1, 2, dark); R(ctx, cx + 8, cy - 4, 1, 1, dark);
   }
 
+  // Crossings. env.bleed.namesOnBoard: the coach board grows a line at the
+  // foot for Hartmut, Alex and John (redrawn whole over the recorded one,
+  // a little taller and wider). env.bleed.themeSwap: a small red sign on the
+  // middle quay lamp post, "MIND THE GAP".
+  var BOARD = null;  // the coach board's lines, wrapped once
+  function namesBoard(ctx, K, ox) {
+    if (!BOARD) BOARD = TM.font.wrap(P.coaches, 114, 1);
+    var n = BOARD.length + 1, bh = n * 11 + 7, by = 82 - bh, bx = ox + 484, bw = 136;
+    R(ctx, bx, by, bw, bh, K.sheet);
+    R(ctx, bx, by, bw, 2, K.ink);
+    R(ctx, bx, by + bh - 2, bw, 2, K.link);
+    for (var i = 0; i < BOARD.length; i++) TM.font.text(ctx, BOARD[i], bx + 5, by + 5 + i * 11, i === 0 ? K.ink : K.bot, 1);
+    TM.font.text(ctx, TM.bleed.names(), bx + 5, by + 5 + BOARD.length * 11, K.bot, 1);
+  }
+  var GAP_RED = '#de3b2c', GAP_WHITE = '#f7f5ef';
+  function gapSign(ctx, ox) {
+    var s = TM.text.gapCard[0], w = TM.font.width(s, 1) + 8, x = ox + POSTS[1] + 1 - Math.floor(w / 2), y = 112;
+    R(ctx, x, y, w, 11, GAP_RED);
+    R(ctx, x + 1, y + 1, w - 2, 1, '#f2a79e');
+    TM.font.text(ctx, s, x + 4, y + 2, GAP_WHITE, 1);
+  }
+
   function lanterns(ctx, K, t, ox) {
     var a = 96, b = 546;
     for (var x = a; x < b; x += 4) {
@@ -235,11 +257,13 @@
         { factor: 0.03, draw: letters, after: function (ctx, env, K, ox) {
           lanterns(ctx, K, env.t || 0, ox);
           pig(ctx, K, env.t || 0, ox);
+          if (env.bleed && env.bleed.namesOnBoard) namesBoard(ctx, K, ox);
         } },
         { factor: 0.05, draw: quay, after: function (ctx, env, K, ox) {
           ripples(ctx, K, env.t || 0, ox);
           boat(ctx, K, env.t || 0, ox);
           R(ctx, ox - 40, 136, 720, 2, K.sheet); // the boat slides behind the quay edge
+          if (env.bleed && env.bleed.themeSwap) gapSign(ctx, ox);
           TM.crowd.draw(ctx, 192 + ox, 146, 7, env, { top: K.sheet, edge: K.link, cloth: K.sheet, leg: K.ink });
         } }
       ];

@@ -89,6 +89,16 @@
     }
   }
 
+  // A crossing (env.bleed.namesOnBoard): a placard hung under the banner
+  // naming the ceremony's chairs, Hartmut, Alex and John.
+  function chairsCard(ctx, K, ox) {
+    var s = TM.bleed.names(), w = TM.font.width(s, 1) + 8, x = ox + 280 - Math.floor(w / 2), y = 50;
+    R(ctx, x + 12, 46, 1, 4, K.shade); R(ctx, x + w - 13, 46, 1, 4, K.shade);
+    R(ctx, x, y, w, 11, K.hall2);
+    R(ctx, x, y + 10, w, 1, K.ink);
+    TM.font.text(ctx, s, x + 4, y + 2, K.shade, 1);
+  }
+
   // The prompt types itself out and the cursor blinks.
   function prompt(ctx, K, t, ox) {
     var s = P.prompt, n = Math.min(s.length, Math.floor((t % 9) * 8)), x = ox + 6, y = 20;
@@ -213,7 +223,10 @@
     layers: function () {
       return [
         { factor: 0, draw: hall, after: function (ctx, env, K, ox) { prompt(ctx, K, env.t || 0, ox); } },
-        { factor: 0.01, draw: drapes, after: function (ctx, env, K, ox) { bunting(ctx, K, env.t || 0, ox); } },
+        { factor: 0.01, draw: drapes, after: function (ctx, env, K, ox) {
+          bunting(ctx, K, env.t || 0, ox);
+          if (env.bleed && env.bleed.namesOnBoard) chairsCard(ctx, K, ox);
+        } },
         { factor: 0.03, draw: wall, after: function (ctx, env, K, ox) {
           thump(ctx, K, env.t || 0, ox);
           caps(ctx, K, env.t || 0, ox);

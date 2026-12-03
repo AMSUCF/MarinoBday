@@ -9,6 +9,13 @@
   var INK = '#ffffff';
   var MAX_W = 150;     // speech bubble width
   var HAT_H = 7;       // a hat adds this much above the head
+  var BALL_F = 0.02;   // the parallax of the ball that drifts through B
+
+  // This frame's crossings (TM.bleed.active), set by draw(): the sets get it
+  // as env.bleed; the view uses it for hats, the ball and the borrowed line.
+  var bleedNow = TM.bleed.active(0, 'title');
+  // Who wears the straw fedora in a strip's line behind Mark.
+  function hatted(side, id) { return side === 'a' || (bleedNow.hatOnRoomba && id === 'roomba'); }
 
   // When each follower joined, per strip, so it can react for a second. The
   // crowd a strip starts with joined in an earlier scene and does not react.
@@ -53,7 +60,7 @@
     i = strip.crowd.indexOf(id);
     if (i < 0) return null;
     var f = TM.strip.followerPos(strip, i);
-    return { x: f.x, top: f.y - TM.figures.height(id) - (side === 'a' ? HAT_H : 0) };
+    return { x: f.x, top: f.y - TM.figures.height(id) - (hatted(side, id) ? HAT_H : 0) };
   }
 
   // Mark's figure with his hat, for bubbles to keep clear of.
@@ -69,7 +76,7 @@
               b: { t: 0, markX: 320, look: 'paper', bleed: {}, strip: null } };
   function setEnv(side, scene, t, markX, strip) {
     var e = ENV[side];
-    e.t = t; e.markX = markX; e.strip = strip;
+    e.t = t; e.markX = markX; e.strip = strip; e.bleed = bleedNow;
     e.look = side === 'b' ? ((scene && scene.b.look) || 'paper') : undefined;
     return e;
   }
@@ -129,6 +136,7 @@
     var i, p;
     if (set) {
       set.back(ctx, senv);
+      if (side === 'b' && bleedNow.pinkBallInB) TM.bleed.ball(ctx, time, TM.draw.shift(mx, BALL_F));
       TM.draw.tiles(ctx, strip.level, set.tile);
     } else plainTiles(ctx, strip, LOOK[side]);
 
@@ -156,7 +164,7 @@
       var react = time - times[id] < REACT;
       TM.figures.draw(ctx, id, f.x, f.y, {
         pose: react ? 'react' : followerPose(strip, i), t: time, facing: f.facing,
-        hat: side === 'a', done: true
+        hat: hatted(side, id), done: true
       });
     }
 
@@ -190,11 +198,29 @@
       if (p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, true);
     }
     if (bbox) TM.ui.paintBubble(ctx, bbox, bo);
+    if (side === 'a' && game.phase === 'scene') borrowedLine(ctx, set, senv, game, scene, strip, bbox);
 
     if (strip.freeze > 0) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
     TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
     if (after) after();
     ctx.restore();
+  }
+
+  // A crossing: once a scene, LINE.at seconds in, one of B's agents' lines
+  // shows in B's bot style over a bystander in A's backdrop (the set's
+  // bystander(env) gives where), for LINE.hold seconds. It runs on the
+  // scene's clock here, so the logic never knows; a speaker's own bubble
+  // keeps its place and the borrowed one waits out of its way.
+  var borrowO = { t: 0, bot: true, maxW: MAX_W, avoid: null, look: null };
+  function borrowedLine(ctx, set, senv, game, scene, strip, bbox) {
+    var L = TM.bleed.LINE, s = game.phaseT - L.at;
+    if (!bleedNow.swappedBubble || !set || !set.bystander || s < 0 || s >= L.hold) return;
+    var at = set.bystander(senv);
+    if (!at) return;
+    borrowO.t = s; borrowO.avoid = markBox(strip); borrowO.look = lookB(scene);
+    var box = TM.ui.bubbleBox(TM.bleed.lineFor(game.index), at.x, at.top - 2, borrowO);
+    if (bbox && TM.ui.overlaps(box, bbox)) return;
+    TM.ui.paintBubble(ctx, box, borrowO);
   }
 
   // The boxes already taken this frame by the bubble and the name captions.
@@ -294,7 +320,7 @@
       var q = places[i], id = q.id;
       TM.figures.draw(ctx, id, q.x, q.y, {
         pose: side === 'a' ? 'react' : 'idle', t: t + i * 0.37, facing: q.facing, lookAtX: C.W / 2,
-        hat: side === 'a' || id === 'mark', done: side === 'a' && id !== 'mark'
+        hat: side === 'a' || id === 'mark' || bleedNow.hatsOnAgents, done: side === 'a' && id !== 'mark'
       });
     }
   }
@@ -308,6 +334,7 @@
       backdrop(ctx, last, side, times[side], function (set, senv) {
         if (set) TM.draw.tiles(ctx, finaleFloor(), set.tile);
         else TM.draw.rect(ctx, 0, FINALE_FEET, C.W, C.STRIP_H - FINALE_FEET, LOOK[side].solid);
+        if (side === 'b' && bleedNow.pinkBallInB) TM.bleed.ball(ctx, times.b, 0);
         if (side === 'b') TM.ui.stage(ctx, lookB(last));
         lineup(ctx, photo[side], side, times[side]);
         // B's lamps and glows would fall on the backdrop sheet, so only A
@@ -320,7 +347,10 @@
     TM.ui.finale(ctx, t, lookB(last));
   }
 
+  // env: { time } and, for review, bleed: 'all' (?bleed=all) to force
+  // every crossing on.
   function draw(ctx, game, env) {
+    bleedNow = TM.bleed.active(game.index, game.phase, env && env.bleed);
     if (game.phase === 'title') drawTitle(ctx, game, env);
     else if (game.phase === 'finale') drawFinale(ctx, game, env);
     else drawScene(ctx, game, env);
