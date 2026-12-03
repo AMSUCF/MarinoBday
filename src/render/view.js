@@ -3,10 +3,9 @@
 
   // Plain placeholder look: flat blocks and rectangles, one palette per strip.
   var LOOK = {
-    a: { bg: '#14204a', solid: '#c9a66b', oneway: '#e8d29a', bounce: '#e86a9a', person: '#e8c9a0', pickup: '#e8d29a', label: '#e8d29a' },
-    b: { bg: '#3a1a3e', solid: '#8a6fd0', oneway: '#b9a6ee', bounce: '#e86a9a', person: '#7be0c8', pickup: '#b06cff', label: '#b9a6ee' }
+    a: { bg: '#14204a', solid: '#c9a66b', oneway: '#e8d29a', bounce: '#e86a9a', label: '#e8d29a' },
+    b: { bg: '#3a1a3e', solid: '#8a6fd0', oneway: '#b9a6ee', bounce: '#e86a9a', label: '#b9a6ee' }
   };
-  var MARK = '#5b8fd9';
   var INK = '#ffffff';
 
   function drawText(ctx, str, x, y, color, scale) {
@@ -22,10 +21,34 @@
     drawText(ctx, str, x, y, color, 1);
   }
 
-  function drawFigure(ctx, x, y, facing, color) {
-    var w = C.BODY_W, h = C.BODY_H;
-    TM.draw.rect(ctx, x - w / 2, y - h, w, h, color);
-    TM.draw.rect(ctx, x - w / 2 + (facing >= 0 ? 6 : 1), y - h + 5, 3, 3, '#000');
+  // When each follower joined, per strip, so it can react for a second. The
+  // crowd a strip starts with joined in an earlier scene and does not react.
+  var REACT = 1.0;
+  // Called every time a strip is drawn, before anyone can join on screen.
+  var joined = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function joinTimes(strip) {
+    if (!joined) return Object.create(null);
+    var m = joined.get(strip);
+    if (!m) {
+      m = Object.create(null);
+      for (var i = 0; i < strip.crowd.length; i++) m[strip.crowd[i]] = -Infinity;
+      joined.set(strip, m);
+    }
+    return m;
+  }
+
+  function markPose(b) {
+    if (!b.onGround) return 'jump';
+    return b.vx !== 0 ? 'walk' : 'idle';
+  }
+
+  // Follower i walks while its point on Mark's trail is moving.
+  function followerPose(strip, i) {
+    var tr = strip.trail, idx = tr.length - 1 - C.FOLLOW_GAP * (i + 1);
+    if (idx < 1) return 'idle';
+    var a = tr[idx], b = tr[idx - 1];
+    if (Math.abs(a.y - b.y) > 0.5) return 'jump';
+    return Math.abs(a.x - b.x) > 0.01 ? 'walk' : 'idle';
   }
 
   function personById(scene, side, id) {
@@ -38,6 +61,7 @@
 
   function drawStrip(ctx, strip, side, scene, game, env) {
     var look = LOOK[side], oy = side === 'a' ? 0 : C.B_TOP, T = C.TILE;
+    var times = joinTimes(strip);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, oy, C.W, C.STRIP_H);
@@ -59,38 +83,40 @@
       p = strip.pickups[i];
       if (p.taken) continue;
       var bob = Math.round(Math.sin(env.time * 4 + i) * 2);
-      if (side === 'a') {
-        TM.draw.rect(ctx, p.x - 6, p.y - 6 + bob, 12, 3, look.pickup);
-        TM.draw.rect(ctx, p.x - 3, p.y - 10 + bob, 6, 4, look.pickup);
-      } else if (Math.floor(env.time * 2) % 2 === 0) {
-        TM.draw.rect(ctx, p.x - 2, p.y - 12 + bob, 4, 10, look.pickup);
-      }
+      if (side === 'a') TM.figures.hat(ctx, p.x, p.y - 3 + bob);
+      else TM.figures.cursor(ctx, p.x, p.y - 2 + bob, env.time);
     }
 
+    var mk = strip.mark, mx = mk.x + mk.w / 2;
     for (i = 0; i < strip.people.length; i++) {
       p = strip.people[i];
       if (p.done) continue; // now in the crowd behind Mark
-      drawFigure(ctx, p.x, p.y, -1, look.person);
-      caption(ctx, nameOf(p.id), p.x, p.y - C.BODY_H - 14, INK);
       var def = personById(scene, side, p.id);
-      var m = strip.mark;
-      if (def && Math.abs(p.x - (m.x + m.w / 2)) < 70) {
-        caption(ctx, def.greet, p.x, p.y - C.BODY_H - 25, look.label);
-      }
+      var near = def && Math.abs(p.x - mx) < 70;
+      var pose = p.patrol ? 'walk' : near ? 'talk' : 'idle';
+      var facing = p.patrol ? p.dir : (mx < p.x ? -1 : 1);
+      TM.figures.draw(ctx, p.id, p.x, p.y, { pose: pose, t: env.time, facing: facing, lookAtX: mx });
+      var top = p.y - TM.figures.height(p.id);
+      caption(ctx, nameOf(p.id), p.x, top - 12, INK);
+      if (near) caption(ctx, def.greet, p.x, top - 23, look.label);
     }
 
-    for (i = 0; i < strip.crowd.length; i++) {
-      var f = TM.strip.followerPos(strip, i);
-      drawFigure(ctx, f.x, f.y, f.facing, look.person);
-      TM.draw.rect(ctx, f.x - 6, f.y - C.BODY_H - 3, 12, 3, look.pickup);
+    for (i = strip.crowd.length - 1; i >= 0; i--) {
+      var f = TM.strip.followerPos(strip, i), id = strip.crowd[i];
+      if (!(id in times)) times[id] = env.time;
+      var react = env.time - times[id] < REACT;
+      TM.figures.draw(ctx, id, f.x, f.y, {
+        pose: react ? 'react' : followerPose(strip, i), t: env.time, facing: f.facing,
+        hat: side === 'a', done: true
+      });
     }
 
-    var mk = strip.mark;
-    drawFigure(ctx, mk.x + mk.w / 2, mk.y + mk.h, mk.facing, MARK);
-    TM.draw.rect(ctx, mk.x + mk.w / 2 - 6, mk.y - 3, 12, 3, '#e8d29a');
-    if (strip.carrying) {
-      if (side === 'a') TM.draw.rect(ctx, mk.x + mk.w / 2 - 5, mk.y - 8, 10, 4, look.pickup);
-      else TM.draw.rect(ctx, mk.x + mk.w / 2 - 2, mk.y - 14, 4, 10, look.pickup);
+    var hand = TM.figures.draw(ctx, 'mark', mx, mk.y + mk.h, {
+      pose: markPose(mk), t: env.time, facing: mk.facing, hat: true, carrying: strip.carrying
+    });
+    if (strip.carrying && hand) {
+      if (side === 'a') TM.figures.hat(ctx, hand.x + mk.facing * 3, hand.y);
+      else TM.figures.cursor(ctx, hand.x, hand.y, env.time);
     }
 
     drawText(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, look.label, 1);
@@ -139,10 +165,9 @@
       TM.draw.rect(ctx, 0, oy + 160, C.W, 16, look.solid);
       var n = crowd.length + 1, x0 = C.W / 2 - (n - 1) * 20;
       for (var i = 0; i < n; i++) {
-        var x = x0 + i * 40;
-        drawFigure(ctx, x, oy + 160, 1, i === 0 ? MARK : look.person);
-        TM.draw.rect(ctx, x - 6, oy + 160 - C.BODY_H - 3, 12, 3, look.pickup);
-        if (i > 0) caption(ctx, nameOf(crowd[i - 1]), x, oy + 160 - C.BODY_H - 13 - (i % 2) * TM.font.lineHeight, INK);
+        var x = x0 + i * 40, id = i === 0 ? 'mark' : crowd[i - 1];
+        TM.figures.draw(ctx, id, x, oy + 160, { pose: 'idle', t: env.time, facing: 1, hat: true, done: i > 0 });
+        if (i > 0) caption(ctx, nameOf(id), x, oy + 160 - TM.figures.height(id) - 16 - (i % 2) * TM.font.lineHeight, INK);
       }
       drawText(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, oy + 6, look.label, 1);
     });

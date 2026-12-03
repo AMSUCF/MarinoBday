@@ -17,6 +17,8 @@ const SRC_FILES = [
   'src/data/scenes/s1.js',
   'src/data/scenes/s7.js',
   'src/render/draw.js',
+  'src/render/figures.js',
+  'src/render/agents.js',
   'src/render/view.js',
 ];
 

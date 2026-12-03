@@ -5,6 +5,66 @@
   var C = TM.C;
 
   var params = new URLSearchParams(window.location.search);
+
+  // Review page: ?cast (or ?cast=N for page N) lines up every figure at 3x in
+  // each state on mid-grey, animated; ?still=SECONDS freezes it.
+  if (params.has('cast')) {
+    var CAST_COLS = [
+      { label: 'idle', o: { pose: 'idle' } },
+      { label: 'walk', o: { pose: 'walk' }, turn: true },
+      { label: 'talk', o: { pose: 'talk' } },
+      { label: 'react', o: { pose: 'react', hat: true, done: true } },
+      { label: 'jump', o: { pose: 'jump' } },
+      { label: 'hat', o: { pose: 'idle', hat: true } },
+      { label: 'done', o: { pose: 'idle', done: true } }
+    ];
+    var castIds = Object.keys(TM.cast), PER = 3, pages = Math.ceil(castIds.length / PER);
+    var page = Math.min(pages, Math.max(1, parseInt(params.get('cast'), 10) || 1));
+    var drawCast = function (t) {
+      var LEFT = 92, CW = 78, TOP = 14, RH = 115;
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, C.W, C.H);
+      TM.font.text(ctx, 'CAST ' + page + '/' + pages, 4, 1, '#ffffff', 1);
+      CAST_COLS.forEach(function (col, c) {
+        TM.font.text(ctx, col.label, LEFT + c * CW + CW / 2 - TM.font.width(col.label, 1) / 2, 1, '#e8e8e8', 1);
+      });
+      castIds.slice((page - 1) * PER, page * PER).forEach(function (id, r) {
+        var top = TOP + r * RH, feet = top + RH - 8;
+        TM.font.wrap(TM.cast[id].name, LEFT - 8, 1).forEach(function (line, i) {
+          TM.font.text(ctx, line, 4, top + 40 + i * TM.font.lineHeight, '#ffffff', 1);
+        });
+        TM.font.text(ctx, 'h ' + TM.figures.height(id), 4, top + 80, '#d0d0d0', 1);
+        CAST_COLS.forEach(function (col, c) {
+          var cx = LEFT + c * CW + CW / 2;
+          var o = { t: t, facing: col.turn && Math.floor(t / 2) % 2 ? -1 : 1, lookAtX: Math.round(Math.sin(t * 0.8) * 30) };
+          for (var key in col.o) o[key] = col.o[key];
+          var carry = id === 'mark' && col.label === 'done';
+          if (carry) o.carrying = true;
+          ctx.fillStyle = '#6c6c6c';
+          ctx.fillRect(cx - 36, feet, 72, 2);
+          ctx.save();
+          ctx.translate(cx, feet);
+          ctx.scale(3, 3);
+          var hand = TM.figures.draw(ctx, id, 0, 0, o);
+          if (carry && hand) TM.figures.hat(ctx, hand.x + o.facing * 3, hand.y);
+          ctx.restore();
+        });
+      });
+    };
+    window.addEventListener('resize', resize);
+    resize();
+    var castStill = parseFloat(params.get('still'));
+    if (!isNaN(castStill)) { drawCast(castStill); return; }
+    var castStart = null;
+    var castFrame = function (now) {
+      if (castStart === null) castStart = now;
+      drawCast((now - castStart) / 1000);
+      window.requestAnimationFrame(castFrame);
+    };
+    window.requestAnimationFrame(castFrame);
+    return;
+  }
+
   var game = TM.game.create(TM.scenes);
   var input = TM.input.create();
   var NO_INPUT = { left: false, right: false, jumpPressed: false, skip: false, restart: false, mute: false, fullscreen: false };
