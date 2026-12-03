@@ -46,32 +46,37 @@ function begun(index) {
   return g;
 }
 
-test("each scene's solution finishes both strips before the assist", () => {
-  TM.scenes.forEach((s, i) => {
-    const g = begun(i);
-    const inputs = parseScript(s.solution);
-    let frames = 0;
-    for (const input of inputs) {
-      if (g.phase !== 'scene') break;
-      TM.game.step(g, input, C.DT);
-      frames++;
-    }
-    assert.ok(g.a.done && g.b.done || g.phase === 'outro', `scene ${s.id} not finished by its solution`);
-    assert.ok(!g.assist, `scene ${s.id} needed the assist`);
-    assert.ok(frames / 60 <= 34, `scene ${s.id} solution took ${frames / 60} s`);
-  });
-});
-
+// Plays a scene's recorded solution from a fast-forwarded game. Returns the
+// game, the number of scene frames used and the widest horizontal gap between
+// the two Marks at any frame.
 function solveFrames(s, i) {
   const g = begun(i);
-  let frames = 0;
+  let frames = 0, maxOffset = 0;
   for (const input of parseScript(s.solution)) {
     if (g.phase !== 'scene') break;
     TM.game.step(g, input, C.DT);
     frames++;
+    const ax = g.a.mark.x, bx = g.b.mark.x;
+    maxOffset = Math.max(maxOffset, Math.abs(ax - bx));
   }
-  return { g, frames };
+  return { g, frames, maxOffset };
 }
+
+test("each scene's solution finishes both strips before the assist", () => {
+  TM.scenes.forEach((s, i) => {
+    const { g } = solveFrames(s, i);
+    assert.notStrictEqual(g.phase, 'scene', `scene ${s.id} not finished by its solution`);
+    assert.ok(!g.assist, `scene ${s.id} needed the assist`);
+  });
+});
+
+test('every scene after the first has a forced offset: during its solution the two Marks are at least 48 px apart horizontally at some frame', () => {
+  TM.scenes.forEach((s, i) => {
+    if (s.id === 1) return;
+    const { maxOffset } = solveFrames(s, i);
+    assert.ok(maxOffset >= 48, `scene ${s.id} widest offset is only ${maxOffset.toFixed(0)} px`);
+  });
+});
 
 test("each solution takes between its scene's minimum and maximum time", () => {
   TM.scenes.forEach((s, i) => {

@@ -2,7 +2,8 @@
   TM.scenes = TM.scenes || [];
 
   // The last two. Three tiers joined by stairs; the hats are at opposite ends
-  // of the room from the people they are for. A has a pit where B has a block.
+  // of the room from the people they are for. A has a pit where B has a three tile wall,
+  // so the way past it is the stairs.
   TM.scenes.push({
     id: 7,
     time: [14, 26],
@@ -36,7 +37,7 @@
         '.........h.....==========...............',
         '........................................',
         '.......=======............=======.......',
-        '........................................',
+        '.........##.............................',
         '...===...##.......................===...',
         '.M.......##...................2.....h...',
         '########################################'
@@ -46,7 +47,7 @@
         { id: 'unit42', greet: 'I am fine. Everything is fine.', thanks: 'Nobody reads the advising notes.' }
       ]
     },
-    solution: 'R56 RJ1 R96 RJ1 R163 L11 _J1 _30 LJ1 L87 LJ1 L222 R61 RJ1 R96 RJ1 R103'
+    solution: 'R129 L27 _J1 _30 RJ1 R124 _59 RJ1 R155 L11 _J1 _30 LJ1 L87 LJ1 L150 R86 RJ1 R103'
   });
   TM.scenes.sort(function (x, y) { return x.id - y.id; });
 
