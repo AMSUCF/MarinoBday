@@ -98,6 +98,7 @@
     if (!audioStarted) {
       audioStarted = true;
       TM.audio.init(window.AudioContext || window.webkitAudioContext);
+      TM.audio.music(tuneFor());
     }
     TM.audio.resume();
     TM.input.keydown(input, ev.code);
@@ -128,11 +129,21 @@
       TM.audio.sfx('step', { side: side });
     }
   }
+  // The tune for where the game is: 'title', 's' + the scene's id, or 'finale'.
+  function tuneFor() {
+    if (game.phase === 'title') return 'title';
+    if (game.phase === 'finale') return 'finale';
+    return 's' + game.scenes[game.index].id;
+  }
   function tick(inp) {
     if (inp.fullscreen) toggleFullscreen();
     if (inp.mute) TM.audio.setMuted(!TM.audio.muted());
     var events = TM.game.step(game, inp, C.DT);
     TM.audio.onEvents(events);
+    for (var e = 0; e < events.length; e++) {
+      var type = events[e].type;
+      if (type === 'sceneStart' || type === 'finale' || type === 'reload') TM.audio.music(tuneFor());
+    }
     footsteps('a');
     footsteps('b');
     gameTime += C.DT;
@@ -155,6 +166,7 @@
     last = now;
     acc = r.acc;
     for (var i = 0; i < r.steps; i++) tick(TM.input.sample(input));
+    TM.audio.tick();
     paint();
     window.requestAnimationFrame(frame);
   }

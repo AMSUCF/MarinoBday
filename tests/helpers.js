@@ -35,6 +35,7 @@ const SRC_FILES = [
   'src/render/view.js',
   'src/audio/synth.js',
   'src/audio/sfx.js',
+  'src/audio/music.js',
 ];
 
 function loadAll() {
