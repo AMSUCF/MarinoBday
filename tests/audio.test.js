@@ -214,7 +214,7 @@ test('a voice works when the oscillator has no detune param', () => {
   assert.strictEqual(stub.sources()[0].started.length, 1);
 });
 
-test('shouldStep follows real movement on the ground, not input', () => {
+test('shouldStep follows actual movement on the ground, not input', () => {
   const A = loadAll().audio;
   assert.strictEqual(A.shouldStep(10, 11.5, true, false), true);
   assert.strictEqual(A.shouldStep(10, 10, true, false), false, 'pushing against a wall');
