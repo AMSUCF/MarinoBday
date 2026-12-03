@@ -12,8 +12,7 @@
   var COPPER = '#6aae94', LEAF_D = '#2c6a3b', LEAF = '#4a9443', LEAF_L = '#86c45a';
   var TRUNK = '#5a3f2e', KIOSK = '#2a6a4c', UMB = '#3b62a6', RED = '#cf3b31', GOLD = '#ffe39a';
 
-  var D = TM.draw, R = D.rect;
-  var cache = null;
+  var D = TM.draw, R = D.rect, P = TM.text.posters;
   // Per-frame positions, kept out of the draw calls.
   var CLOUDS = [[40, 30, 1], [300, 18, 0.7], [520, 46, 1.2]];
   var UMBRELLAS = [214, 290];
@@ -101,9 +100,9 @@
     R(c, 385, 24, 4, 10, '#7f8a8f');
     R(c, 384, 21, 6, 3, '#7f8a8f');
     // the square's name on the grand building
+    var name = TM.font.wrap(P.placeJC, 90, 1);
     R(c, 526, 92, 98, 19, '#7a2a3a');
-    TM.font.text(c, 'Place', 560, 93, WHITE, 1);
-    TM.font.text(c, 'Jacques-Cartier', 530, 102, WHITE, 1);
+    for (var n = 0; n < name.length; n++) TM.font.text(c, name[n], 526 + Math.floor((98 - TM.font.width(name[n], 1)) / 2), 93 + n * 9, WHITE, 1);
   }
 
   // The square: ground, kiosks, umbrellas, terrace, planters, lamp posts.
@@ -200,10 +199,6 @@
     for (k = 0; k < 4; k++) R(c, bx + 18, 131 + k * 2, 8, 1, STONE_S);
     R(c, bx + 8, 143, 9, 4, '#3a4a6a');
     R(c, bx + 12, 147, 3, 13, '#3a4a6a');
-  }
-
-  function build() {
-    return { sky: D.record(sky), far: D.record(far), facades: D.record(facades), square: D.record(square), tree: D.record(tree) };
   }
 
   function clouds(ctx, t) {
@@ -308,36 +303,9 @@
     }
   }
 
-  function back(ctx, env) {
-    var c = cache || (cache = build()), t = env.t || 0, mx = env.markX;
-    D.replay(ctx, c.sky, 0, 0);
-    clouds(ctx, t);
-    var o1 = -D.parallax(mx, 0.015), o2 = -D.parallax(mx, 0.035), o3 = -D.parallax(mx, 0.06), o4 = -D.parallax(mx, 0.09);
-    D.replay(ctx, c.far, o1, 0);
-    D.replay(ctx, c.facades, o2, 0);
-    cat(ctx, o2, t);
-    awnings(ctx, o2, t);
-    D.replay(ctx, c.square, o3, 0);
-    flag(ctx, o3, t);
-    umbrellas(ctx, o3, t);
-    caleche(ctx, Math.round(((t * 12 + 200) % 820) - 90 + o3), t);
-    walker(ctx, Math.round(o3 + 380 + ((t * 9) % 120) - 60), 152, t, '#d89a3a', '#3a2a22');
-    walker(ctx, Math.round(o3 + 120 - ((t * 7) % 80) + 40), 154, t + 0.3, '#4f7fb8', '#d8c08a');
-    TM.crowd.draw(ctx, 448 + o3, 142, 6, env, { top: '#d8b07a', edge: '#8a5530', leg: '#3a2a22' });
-    D.replay(ctx, c.tree, o4, 0);
-    // a few clumps of the canopy stir
-    for (var i = 0; i < 5; i++) {
-      var s = D.sway(t, 1.4, 1, i * 1.3);
-      R(ctx, o4 + 14 + i * 28 + s, 42 + (i % 2) * 16, 6, 3, LEAF_L);
-    }
-    pigeons(ctx, mx, t);
-  }
-
-  // Leaves drifting down out of the tree, and sun through the branches.
-  function front(ctx, env) {
+  // Leaves drifting down out of the tree.
+  function leaves(ctx, env) {
     var t = env.t || 0;
-    D.lightCone(ctx, 120, 20, 40, 140, GOLD, 0.10);
-    D.lightCone(ctx, 40, 40, 30, 120, GOLD, 0.08);
     for (var i = 0; i < 6; i++) {
       var p = (t * 0.12 + i / 6) % 1;
       var x = 20 + i * 34 + p * 140 + D.sway(t, 2 + i * 0.3, 5, i);
@@ -347,15 +315,44 @@
     }
   }
 
-  TM.sets = TM.sets || {};
-  TM.sets.a1 = {
+  TM.sets.define('a1', {
     label: '#1f3550', caption: '#ffffff', captionShadow: '#1f3550', greet: '#fff2b0',
     tile: {
       solid: '#59606a', top: '#d6ccb4', seam: '#4b515a', oneWay: '#9a6238', oneTop: '#f0b468',
       shadow: '#1e1a24', ball: RED, ballHi: '#ffd0c0', pit: '#120e16', pitEdge: '#3a3f48'
     },
-    back: back,
-    front: front
-  };
+    layers: function () {
+      return [
+        { factor: 0, draw: sky, after: function (ctx, env) { clouds(ctx, env.t || 0); } },
+        { factor: 0.015, draw: far },
+        { factor: 0.035, draw: facades, after: function (ctx, env, K, ox) { cat(ctx, ox, env.t || 0); awnings(ctx, ox, env.t || 0); } },
+        { factor: 0.06, draw: square, after: function (ctx, env, K, ox) {
+          var t = env.t || 0;
+          flag(ctx, ox, t);
+          umbrellas(ctx, ox, t);
+          caleche(ctx, Math.round(((t * 12 + 200) % 820) - 90 + ox), t);
+          walker(ctx, Math.round(ox + 380 + ((t * 9) % 120) - 60), 152, t, '#d89a3a', '#3a2a22');
+          walker(ctx, Math.round(ox + 120 - ((t * 7) % 80) + 40), 154, t + 0.3, '#4f7fb8', '#d8c08a');
+          TM.crowd.draw(ctx, 448 + ox, 142, 6, env, { top: '#d8b07a', edge: '#8a5530', leg: '#3a2a22' });
+        } },
+        { factor: 0.09, draw: tree, after: function (ctx, env, K, ox) {
+          // a few clumps of the canopy stir
+          for (var i = 0; i < 5; i++) R(ctx, ox + 14 + i * 28 + D.sway(env.t || 0, 1.4, 1, i * 1.3), 42 + (i % 2) * 16, 6, 3, LEAF_L);
+        } },
+        { factor: 0, after: function (ctx, env) { pigeons(ctx, env.markX, env.t || 0); } }
+      ];
+    },
+    // Sun shafts through the tree, and falling leaves.
+    frontLayers: function () {
+      return [{
+        factor: 0,
+        draw: function (c) {
+          D.lightCone(c, 120, 20, 40, 140, GOLD, 0.10);
+          D.lightCone(c, 40, 40, 30, 120, GOLD, 0.08);
+        },
+        after: leaves
+      }];
+    }
+  });
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

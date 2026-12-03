@@ -8,32 +8,23 @@
   // lift to the 2nd floor; then the notice board with the tuk-tuk sheet,
   // plants, a water cooler and a bench. In front: pendant lamps and their light.
 
-  var LOOKS = {
-    paper: {
-      wall: '#F5D9E1', sheet: '#FCEEF2', ink: '#2A1E24', bot: '#5A3DA6', link: '#990000', rule: '#ebc4d1',
-      shade: '#dfb6c4', sky: '#e6f1f2', city: '#c4b3c9', leaf: '#6f9a7c', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#fff3c4'
-    },
-    corp: {
-      wall: '#c9d3dc', sheet: '#eef3f6', ink: '#1d2a36', bot: '#1f8a8a', link: '#1f5fa8', rule: '#b9c5cf',
-      shade: '#aab7c3', sky: '#e4eef3', city: '#9fb0bf', leaf: '#4f8f86', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#f2fbff'
-    },
-    term: {
-      wall: '#e0cfa6', sheet: '#efe3c4', ink: '#2a1a10', bot: '#b0281e', link: '#b0281e', rule: '#d2bf92',
-      shade: '#c8b384', sky: '#f2e6c8', city: '#c2a878', leaf: '#7a8a4a', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#fff0c0'
-    }
+  // This set's colours on top of TM.looks (bg, sheet, ink, bot, link, rule, shade).
+  var EXTRAS = {
+    paper: { sky: '#e6f1f2', city: '#c4b3c9', leaf: '#6f9a7c', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#fff3c4' },
+    corp: { sky: '#e4eef3', city: '#9fb0bf', leaf: '#4f8f86', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#f2fbff' },
+    term: { sky: '#f2e6c8', city: '#c2a878', leaf: '#7a8a4a', blue: '#2b3fd6', orange: '#f39a4a', pink: '#ff3d8b', glow: '#fff0c0' }
   };
 
   var D = TM.draw, R = D.rect, P = TM.text.posters;
   var GX = 146, GY = 20, GW = 258, GH = 126; // the glazed wall, in wall coordinates
-  var cache = {};
   // Per-frame positions, kept out of the draw calls.
   var FANS = [260, 520];
   var LAMPS = [60, 300, 396];
 
 
   // The street through the glass: sky, towers, palms, the skytrain viaduct.
-  function street(K) {
-    return function (c) {
+  function street(c, K) {
+    {
       R(c, GX - 10, GY, GW + 20, GH, K.sky);
       var towers = [[146, 60, 20], [168, 44, 16], [188, 70, 26], [218, 52, 14], [236, 38, 22], [262, 64, 18],
         [284, 48, 24], [312, 72, 16], [332, 40, 20], [356, 58, 30], [390, 50, 20]];
@@ -53,16 +44,16 @@
       }
       R(c, GX - 10, 80, GW + 20, 5, K.shade);
       for (x = 160; x < 420; x += 60) R(c, x, 85, 6, 61, K.shade);
-    };
+    }
   }
 
-  function wall(K) {
-    return function (c) {
+  function wall(c, K) {
+    {
       // the wall with a window cut in it (drawn round the glass)
-      R(c, -20, 0, 680, GY, K.wall);
-      R(c, -20, GY, GX + 20, 176 - GY, K.wall);
-      R(c, GX + GW, GY, 680 - GX - GW, 176 - GY, K.wall);
-      R(c, GX, GY + GH, GW, 176 - GY - GH, K.wall);
+      R(c, -20, 0, 680, GY, K.bg);
+      R(c, -20, GY, GX + 20, 176 - GY, K.bg);
+      R(c, GX + GW, GY, 680 - GX - GW, 176 - GY, K.bg);
+      R(c, GX, GY + GH, GW, 176 - GY - GH, K.bg);
       for (var y = 30; y < 160; y += 12) {
         R(c, -20, y, GX + 20, 1, K.rule);
         R(c, GX + GW, y, 680 - GX - GW, 1, K.rule);
@@ -117,7 +108,7 @@
       // directory of rooms
       var dx = 432, dy = 68;
       R(c, dx, dy, 68, 50, K.ink);
-      TM.font.text(c, 'ROOMS', dx + 6, dy + 4, K.sheet, 1);
+      TM.font.text(c, P.roomsHeader, dx + Math.floor((68 - TM.font.width(P.roomsHeader, 1)) / 2), dy + 4, K.sheet, 1);
       R(c, dx + 6, dy + 12, 58, 1, K.bot);
       for (i = 0; i < P.rooms.length; i++) {
         TM.font.text(c, P.rooms[i], dx + 6, dy + 16 + i * 11, K.sheet, 1);
@@ -135,12 +126,12 @@
       // lobby floor behind the playfield
       R(c, -20, 150, 680, 10, K.shade);
       for (x = 0; x < 660; x += 32) R(c, x, 150, 1, 10, K.rule);
-    };
+    }
   }
 
   // Notice board, plants, a water cooler, a bench with laptops and coffee.
-  function props(K) {
-    return function (c) {
+  function props(c, K) {
+    {
       R(c, 504, 74, 62, 70, K.shade);
       R(c, 504, 74, 62, 2, K.ink);
       R(c, 504, 142, 62, 2, K.ink);
@@ -163,19 +154,17 @@
       R(c, 202, 142, 12, 6, K.ink); R(c, 203, 143, 10, 4, K.sky);
       R(c, 222, 143, 4, 5, K.sheet); R(c, 222, 143, 4, 1, K.link);
       R(c, 236, 142, 12, 6, K.ink); R(c, 237, 143, 10, 4, K.bot);
-    };
-  }
-
-  function layers(look) {
-    var key = LOOKS[look] ? look : 'paper';
-    if (!cache[key]) {
-      var K = LOOKS[key];
-      cache[key] = {
-        K: K, street: D.record(street(K)), wall: D.record(wall(K)), props: D.record(props(K)),
-        sheet: TM.font.wrap(P.tuktuk, 54, 1)
-      };
+      // the tuk-tuk sign-up sheet, pinned to the board
+      var x = 508, y = 80, sheet = TM.font.wrap(P.tuktuk, 54, 1);
+      R(c, x, y, 54, 58, K.sheet);
+      R(c, x + 25, y - 1, 4, 3, K.link);
+      for (i = 0; i < sheet.length; i++) TM.font.text(c, sheet[i], x + 2, y + 3 + i * 10, i < 2 ? K.ink : K.bot, 1);
+      var base = y + 6 + sheet.length * 10;
+      for (var k = 0; base + k * 5 < y + 56; k++) {
+        R(c, x + 3, base + k * 5, 48, 1, K.rule);
+        if (k < 2) R(c, x + 5 + k * 4, base + k * 5 - 2, 12 + k * 5, 2, K.bot);
+      }
     }
-    return cache[key];
   }
 
   function skytrain(ctx, K, t, ox) {
@@ -194,20 +183,11 @@
     TM.font.text(ctx, up ? '2' : '1', ox + 595, 62, K.orange, 1);
   }
 
-  function tuktukSheet(ctx, c, t, ox) {
-    var K = c.K, x = ox + 508, y = 80;
-    var flap = Math.max(0, D.sway(t, 3.1, 2, 0));
-    R(ctx, x, y, 54, 58, K.sheet);
-    R(ctx, x + 25, y - 1, 4, 3, K.link);
-    for (var i = 0; i < c.sheet.length; i++) TM.font.text(ctx, c.sheet[i], x + 2, y + 3 + i * 10, i < 2 ? K.ink : K.bot, 1);
-    var base = y + 6 + c.sheet.length * 10;
-    for (var k = 0; base + k * 5 < y + 56; k++) {
-      R(ctx, x + 3, base + k * 5, 48, 1, K.rule);
-      if (k < 2) R(ctx, x + 5 + k * 4, base + k * 5 - 2, 12 + k * 5, 2, K.bot);
-    }
-    // the bottom corner lifts in the draught
+  // The sheet's bottom corner lifts in the draught.
+  function sheetCorner(ctx, K, t, ox) {
+    var x = ox + 508, y = 80, flap = Math.max(0, D.sway(t, 3.1, 2, 0));
     R(ctx, x + 48, y + 52 - flap, 6, 6 + flap, K.sheet);
-    R(ctx, x + 48, y + 58, 6, 0 + flap, K.shade);
+    R(ctx, x + 48, y + 58, 6, flap, K.shade);
   }
 
   function deskScreen(ctx, K, t, ox) {
@@ -222,10 +202,10 @@
     var list = FANS;
     for (var i = 0; i < list.length; i++) {
       var x = list[i], ph = Math.floor(t * 10 + i) % 3;
-      R(ctx, x, 7, 2, 4, K.wall);
-      R(ctx, x - 2, 10, 6, 3, K.wall);
+      R(ctx, x, 7, 2, 4, K.bg);
+      R(ctx, x - 2, 10, 6, 3, K.bg);
       var w = [16, 9, 4][ph];
-      R(ctx, x + 1 - w, 11, w * 2, 1, K.wall);
+      R(ctx, x + 1 - w, 11, w * 2, 1, K.bg);
     }
   }
 
@@ -250,47 +230,32 @@
     }
   }
 
-  function back(ctx, env) {
-    var c = layers(env.look), K = c.K, t = env.t || 0, mx = env.markX;
-    var oS = -D.parallax(mx, 0.01), oW = -D.parallax(mx, 0.025), oP = -D.parallax(mx, 0.045);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(GX + oW, GY, GW, GH);
-    ctx.clip();
-    D.replay(ctx, c.street, oS, 0);
-    skytrain(ctx, K, t, oS);
-    ctx.restore();
-    D.replay(ctx, c.wall, oW, 0);
-    fans(ctx, K, t);
-    lift(ctx, K, t, oW);
-    deskScreen(ctx, K, t, oW);
-    attendees(ctx, K, t);
-    D.replay(ctx, c.props, oP, 0);
-    tuktukSheet(ctx, c, t, oP);
-  }
-
   // Pendant lamps and their pools of light.
-  function front(ctx, env) {
-    var K = layers(env.look).K;
-    var lamps = LAMPS;
-    for (var i = 0; i < lamps.length; i++) {
-      var x = lamps[i];
-      R(ctx, x, 16, 1, 12, K.ink);
-      R(ctx, x - 4, 28, 9, 4, K.ink);
-      R(ctx, x - 2, 32, 5, 1, K.glow);
-      D.lightCone(ctx, x, 33, 70, 127, K.glow, 0.14);
+  function lamps(c, K) {
+    for (var i = 0; i < LAMPS.length; i++) {
+      var x = LAMPS[i];
+      R(c, x, 16, 1, 12, K.ink);
+      R(c, x - 4, 28, 9, 4, K.ink);
+      R(c, x - 2, 32, 5, 1, K.glow);
+      D.lightCone(c, x, 33, 70, 127, K.glow, 0.14);
     }
   }
 
-  TM.sets = TM.sets || {};
-  TM.sets.b1 = {
+  TM.sets.define('b1', {
     label: '#2A1E24', caption: '#2A1E24', captionShadow: '#FCEEF2', greet: '#5A3DA6',
-    tile: {
-      solid: '#3a2a3e', top: '#8a6fd0', seam: '#2c1f30', oneWay: '#5A3DA6', oneTop: '#b9a6ee',
-      shadow: '#2A1E24', ball: '#ff3d8b', ballHi: '#ffd0e4', pit: '#140c12', pitEdge: '#2c1f30'
+    tile: TM.looks.tile('paper'),
+    palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    layers: function () {
+      return [
+        { factor: 0.01, clip: [GX, GY, GW, GH, 0.025], draw: street,
+          after: function (ctx, env, K, ox) { skytrain(ctx, K, env.t || 0, ox); } },
+        { factor: 0.025, draw: wall,
+          after: function (ctx, env, K, ox) { lift(ctx, K, env.t || 0, ox); deskScreen(ctx, K, env.t || 0, ox); } },
+        { factor: 0, after: function (ctx, env, K) { fans(ctx, K, env.t || 0); attendees(ctx, K, env.t || 0); } },
+        { factor: 0.045, draw: props, after: function (ctx, env, K, ox) { sheetCorner(ctx, K, env.t || 0, ox); } }
+      ];
     },
-    back: back,
-    front: front
-  };
+    frontLayers: function () { return [{ factor: 0, draw: lamps }]; }
+  });
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

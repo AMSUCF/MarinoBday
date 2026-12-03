@@ -8,28 +8,16 @@
   // going by; the quay with the coach board and the banquet table. In front:
   // lamp glow.
 
-  var LOOKS = {
-    paper: {
-      paper: '#F5D9E1', sheet: '#FCEEF2', ink: '#2A1E24', bot: '#5A3DA6', link: '#990000', rule: '#ebc4d1',
-      letter: '#c99aae', letterS: '#b3859a', sun: '#f7b0a0', water: '#9d8fc4', waterL: '#c9bfe6',
-      quay: '#dfb6c4', lamp: '#ffd98a', pig: '#f4a6b8', pigD: '#d97a92'
-    },
-    corp: {
-      paper: '#c9d3dc', sheet: '#eef3f6', ink: '#1d2a36', bot: '#1f8a8a', link: '#1f5fa8', rule: '#b9c5cf',
-      letter: '#8fa3b5', letterS: '#7a8ea1', sun: '#9fd6d2', water: '#4f7f96', waterL: '#9cc3d3',
-      quay: '#aab7c3', lamp: '#e8fbff', pig: '#f4a6b8', pigD: '#d97a92'
-    },
-    term: {
-      paper: '#e0cfa6', sheet: '#efe3c4', ink: '#2a1a10', bot: '#b0281e', link: '#b0281e', rule: '#d2bf92',
-      letter: '#b89868', letterS: '#a08356', sun: '#e8784a', water: '#6a5a3a', waterL: '#a8946a',
-      quay: '#c8b384', lamp: '#ffe08a', pig: '#f4a6b8', pigD: '#d97a92'
-    }
+  // This set's colours on top of TM.looks (bg, sheet, ink, bot, link, rule, shade).
+  var EXTRAS = {
+    paper: { letter: '#c99aae', letterS: '#b3859a', sun: '#f7b0a0', water: '#9d8fc4', waterL: '#c9bfe6', lamp: '#ffd98a', pig: '#f4a6b8', pigD: '#d97a92' },
+    corp: { letter: '#8fa3b5', letterS: '#7a8ea1', sun: '#9fd6d2', water: '#4f7f96', waterL: '#9cc3d3', lamp: '#e8fbff', pig: '#f4a6b8', pigD: '#d97a92' },
+    term: { letter: '#b89868', letterS: '#a08356', sun: '#e8784a', water: '#6a5a3a', waterL: '#a8946a', lamp: '#ffe08a', pig: '#f4a6b8', pigD: '#d97a92' }
   };
 
   var D = TM.draw, R = D.rect, P = TM.text.posters;
   var TOP = 28, H = 92, LW = 64; // masthead letter box
   var XS = [30, 116, 202, 288, 374, 460, 546];
-  var cache = {};
   var POSTS = [100, 340, 560]; // quay lamp posts
 
   // An elliptical ring (or one half of it) from scanlines.
@@ -100,20 +88,20 @@
   };
   var WORD = 'JOURNAL';
 
-  function sky(K) {
-    return function (c) {
-      R(c, 0, 0, 640, 176, K.paper);
+  function sky(c, K) {
+    {
+      R(c, 0, 0, 640, 176, K.bg);
       for (var y = 46; y < 120; y += 10) R(c, 0, y, 640, 1, K.rule);
       D.alpha(c, 0.4, function () { D.disc(c, 424, 74, 30, K.sun); });
       D.disc(c, 424, 74, 18, K.sun);
       // the masthead's rules
       R(c, 0, 0, 640, 1, K.ink);
       R(c, 0, 2, 640, 2, K.link);
-    };
+    }
   }
 
-  function letters(K) {
-    return function (c) {
+  function letters(c, K) {
+    {
       var wins = [];
       for (var i = 0; i < WORD.length; i++) {
         var w = GLYPHS[WORD.charAt(i)](c, XS[i], K);
@@ -141,15 +129,15 @@
       R(c, bx, by, 126, 2, K.ink);
       R(c, bx, by + bh - 2, 126, 2, K.link);
       for (i = 0; i < lines.length; i++) TM.font.text(c, lines[i], bx + 5, by + 5 + i * 11, i === 0 ? K.ink : K.bot, 1);
-    };
+    }
   }
 
   // The canal and the quay.
-  function quay(K) {
-    return function (c) {
+  function quay(c, K) {
+    {
       R(c, -40, 118, 720, 2, K.letterS);
       R(c, -40, 120, 720, 16, K.water);
-      R(c, -40, 136, 720, 24, K.quay);
+      R(c, -40, 136, 720, 24, K.shade);
       R(c, -40, 136, 720, 2, K.sheet);
       for (var x = -40; x < 680; x += 20) R(c, x, 138, 1, 22, K.rule);
       // lamp posts on the quay
@@ -159,16 +147,7 @@
         R(c, posts[i] - 3, 98, 8, 6, K.ink);
         R(c, posts[i] - 2, 99, 6, 4, K.lamp);
       }
-    };
-  }
-
-  function layers(look) {
-    var key = LOOKS[look] ? look : 'paper';
-    if (!cache[key]) {
-      var K = LOOKS[key];
-      cache[key] = { K: K, sky: D.record(sky(K)), letters: D.record(letters(K)), quay: D.record(quay(K)) };
     }
-    return cache[key];
   }
 
   // The UnderAcademy seal: an upside-down pig in a ring, wobbling.
@@ -234,39 +213,34 @@
     }
   }
 
-  function back(ctx, env) {
-    var c = layers(env.look), K = c.K, t = env.t || 0, mx = env.markX;
-    var o1 = -D.parallax(mx, 0.03), o2 = -D.parallax(mx, 0.05);
-    D.replay(ctx, c.sky, 0, 0);
-    D.replay(ctx, c.letters, o1, 0);
-    lanterns(ctx, K, t, o1);
-    pig(ctx, K, t, o1);
-    D.replay(ctx, c.quay, o2, 0);
-    ripples(ctx, K, t, o2);
-    boat(ctx, K, t, o2);
-    // the boat slides behind the quay edge
-    R(ctx, -40, 136, 720, 2, K.sheet);
-    TM.crowd.draw(ctx, 192 + o2, 146, 7, env, { top: K.sheet, edge: K.link, cloth: K.sheet, leg: K.ink });
-  }
-
-  function front(ctx, env) {
-    var c = layers(env.look), K = c.K, t = env.t || 0, o2 = -D.parallax(env.markX, 0.05);
-    var posts = POSTS;
-    for (var i = 0; i < posts.length; i++) {
-      var flick = Math.floor(t * 7 + i * 3) % 5 === 0 ? 0.18 : 0.24;
-      D.glow(ctx, o2 + posts[i] + 1, 101, 12, K.lamp, flick);
-    }
-  }
-
-  TM.sets = TM.sets || {};
-  TM.sets.b7 = {
+  TM.sets.define('b7', {
     label: '#2A1E24', caption: '#2A1E24', captionShadow: '#FCEEF2', greet: '#5A3DA6',
-    tile: {
-      solid: '#3a2a3e', top: '#8a6fd0', seam: '#2c1f30', oneWay: '#5A3DA6', oneTop: '#b9a6ee',
-      shadow: '#2A1E24', ball: '#ff3d8b', ballHi: '#ffd0e4', pit: '#140c12', pitEdge: '#2c1f30'
+    tile: TM.looks.tile('paper'),
+    palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    layers: function () {
+      return [
+        { factor: 0, draw: sky },
+        { factor: 0.03, draw: letters, after: function (ctx, env, K, ox) {
+          lanterns(ctx, K, env.t || 0, ox);
+          pig(ctx, K, env.t || 0, ox);
+        } },
+        { factor: 0.05, draw: quay, after: function (ctx, env, K, ox) {
+          ripples(ctx, K, env.t || 0, ox);
+          boat(ctx, K, env.t || 0, ox);
+          R(ctx, ox - 40, 136, 720, 2, K.sheet); // the boat slides behind the quay edge
+          TM.crowd.draw(ctx, 192 + ox, 146, 7, env, { top: K.sheet, edge: K.link, cloth: K.sheet, leg: K.ink });
+        } }
+      ];
     },
-    back: back,
-    front: front
-  };
+    // The quay lamps' glow, flickering.
+    frontLayers: function () {
+      return [{ factor: 0.05, after: function (ctx, env, K, ox) {
+        for (var i = 0; i < POSTS.length; i++) {
+          var flick = Math.floor((env.t || 0) * 7 + i * 3) % 5 === 0 ? 0.18 : 0.24;
+          D.glow(ctx, ox + POSTS[i] + 1, 101, 12, K.lamp, flick);
+        }
+      } }];
+    }
+  });
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

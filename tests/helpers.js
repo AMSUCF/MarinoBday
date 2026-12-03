@@ -20,6 +20,8 @@ const SRC_FILES = [
   'src/render/figures.js',
   'src/render/agents.js',
   'src/render/crowd.js',
+  'src/render/looks.js',
+  'src/render/setkit.js',
   'src/render/sets/a1.js',
   'src/render/sets/a7.js',
   'src/render/sets/b1.js',

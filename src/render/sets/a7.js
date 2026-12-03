@@ -15,7 +15,8 @@
   var DARK = '#2a2430';
 
   var D = TM.draw, R = D.rect, P = TM.text.posters;
-  var cache = null;
+  // Text centred on cx.
+  function centred(c, str, cx, y, color) { TM.font.text(c, str, cx - Math.floor(TM.font.width(str, 1) / 2), y, color, 1); }
   // Per-frame positions, kept out of the draw calls.
   var SPANS = [[430, 650, 10]];
   var STROLLERS = [[470, 8, '#4f7fb8', '#1f1a1a'], [620, -6, '#e8e0d0', '#8a5a30'], [300, 5, '#c0504d', '#3a2a22']];
@@ -130,8 +131,8 @@
     // the street sign
     R(c, x + 118, 104, 2, 4, DARK);
     R(c, x + 86, 108, 66, 20, '#7a2a3a');
-    TM.font.text(c, 'Rue', x + 109, 110, WHITE, 1);
-    TM.font.text(c, 'Saint-Paul', x + 90, 119, WHITE, 1);
+    var rue = TM.font.wrap(P.rueSaintPaul, 60, 1);
+    for (var n = 0; n < rue.length; n++) centred(c, rue[n], x + 119, 110 + n * 9, WHITE);
   }
 
   // Chinatown on the right half.
@@ -139,8 +140,8 @@
     // red-framed brick building with block lettering high up, as in the photo
     R(c, 440, 32, 122, 130, BRICK);
     for (var y = 36; y < 160; y += 4) for (var x = 440 + (y % 8 === 0 ? 0 : 4); x < 562; x += 8) R(c, x, y, 1, 1, '#844030');
-    TM.font.text(c, 'GOLDEN', 482, 36, STONE, 1);
-    TM.font.text(c, 'GAP', 491, 46, STONE, 1);
+    centred(c, 'GOLDEN', 501, 36, STONE);
+    centred(c, 'GAP', 501, 46, STONE);
     // the Mrs. Wobbles poster
     var lines = TM.font.wrap(P.wobbles, 100, 1), px = 448, py = 58, ph = lines.length * 9 + 8;
     R(c, px, py, 106, ph, '#f6e7c8');
@@ -208,12 +209,6 @@
     });
   }
 
-  function build() {
-    return {
-      sky: D.record(sky), far: D.record(far), river: D.record(river), chapel: D.record(chapel),
-      chinatown: D.record(chinatown), street: D.record(street), rays: D.record(rays)
-    };
-  }
 
   function birds(ctx, t) {
     for (var i = 0; i < 4; i++) {
@@ -271,12 +266,12 @@
   }
 
   // The ARRÊT sign by the chapel.
-  function stopSign(ctx, ox) {
-    var x = ox + 120, y = 104;
+  function stopSign(ctx) {
+    var x = 120, y = 104;
     R(ctx, x, y + 20, 2, 28, DARK);
     D.poly(ctx, [x - 11, y, x + 13, y, x + 19, y + 6, x + 19, y + 16, x + 13, y + 22, x - 11, y + 22, x - 17, y + 16, x - 17, y + 6], WHITE);
     D.poly(ctx, [x - 10, y + 1, x + 12, y + 1, x + 18, y + 7, x + 18, y + 15, x + 12, y + 21, x - 10, y + 21, x - 16, y + 15, x - 16, y + 7], RED);
-    TM.font.text(ctx, 'ARRÊT', x - 13, y + 8, WHITE, 1);
+    centred(ctx, P.arret, x + 1, y + 8, WHITE);
   }
 
   // People strolling in Chinatown, and a flower bed by the chapel.
@@ -293,54 +288,47 @@
     }
   }
 
-  function flowers(ctx, ox) {
-    R(ctx, ox + 262, 146, 40, 6, '#5a5a62');
-    R(ctx, ox + 262, 146, 40, 1, '#8a8a92');
+  function flowers(c) {
+    R(c, 262, 146, 40, 6, '#5a5a62');
+    R(c, 262, 146, 40, 1, '#8a8a92');
     for (var k = 0; k < 9; k++) {
-      R(ctx, ox + 264 + k * 4, 141 + (k % 2), 3, 5, COPPER_D);
-      R(ctx, ox + 264 + k * 4, 139 + (k % 2), 3, 3, [RED, GOLD, WHITE, '#e86a9a'][k % 4]);
+      R(c, 264 + k * 4, 141 + (k % 2), 3, 5, COPPER_D);
+      R(c, 264 + k * 4, 139 + (k % 2), 3, 3, [RED, GOLD, WHITE, '#e86a9a'][k % 4]);
     }
   }
 
-  function back(ctx, env) {
-    var c = cache || (cache = build()), t = env.t || 0, mx = env.markX;
-    var o1 = -D.parallax(mx, 0.012), o2 = -D.parallax(mx, 0.025), o3 = -D.parallax(mx, 0.045), o4 = -D.parallax(mx, 0.065);
-    D.replay(ctx, c.sky, 0, 0);
-    birds(ctx, t);
-    D.replay(ctx, c.far, o1, 0);
-    D.replay(ctx, c.river, o2, 0);
-    boat(ctx, t, o2);
-    // water glints flicker
-    if (Math.floor(t * 3) % 2) R(ctx, o2 + 340, 138, 6, 1, SUN); else R(ctx, o2 + 372, 136, 5, 1, SUN);
-    D.replay(ctx, c.chapel, o3, 0);
-    ships(ctx, t, o3);
-    D.replay(ctx, c.chinatown, o3, 0);
-    lanterns(ctx, t, o3);
-    D.replay(ctx, c.street, o4, 0);
-    strollers(ctx, t, o4);
-    flowers(ctx, o4);
-    stopSign(ctx, o4);
-  }
-
-  function front(ctx, env) {
-    var c = cache || (cache = build()), t = env.t || 0;
-    D.replay(ctx, c.rays, 0, 0);
+  function motes(ctx, env) {
+    var t = env.t || 0;
     for (var i = 0; i < 8; i++) {
       var p = (t * 0.05 + i / 8) % 1;
-      var x = 80 + i * 66 + D.sway(t, 0.8, 6, i), y = 150 - p * 120;
-      R(ctx, x, y, 1, 1, SUN);
+      R(ctx, 80 + i * 66 + D.sway(t, 0.8, 6, i), 150 - p * 120, 1, 1, SUN);
     }
   }
 
-  TM.sets = TM.sets || {};
-  TM.sets.a7 = {
+  TM.sets.define('a7', {
     label: '#2a2430', caption: '#ffffff', captionShadow: '#2a2430', greet: '#fff1c4',
     tile: {
       solid: '#4a3a40', top: '#f0b070', seam: '#3c2e34', oneWay: '#2f6d5a', oneTop: '#8fe0b8',
       shadow: '#1a1418', ball: RED, ballHi: '#ffd0c0', pit: '#120c10', pitEdge: '#3c2e34'
     },
-    back: back,
-    front: front
-  };
+    layers: function () {
+      return [
+        { factor: 0, draw: sky, after: function (ctx, env) { birds(ctx, env.t || 0); } },
+        { factor: 0.012, draw: far },
+        { factor: 0.025, draw: river, after: function (ctx, env, K, ox) {
+          var t = env.t || 0;
+          boat(ctx, t, ox);
+          // water glints flicker
+          if (Math.floor(t * 3) % 2) R(ctx, ox + 340, 138, 6, 1, SUN); else R(ctx, ox + 372, 136, 5, 1, SUN);
+        } },
+        { factor: 0.045, draw: chapel, after: function (ctx, env, K, ox) { ships(ctx, env.t || 0, ox); } },
+        { factor: 0.045, draw: chinatown, after: function (ctx, env, K, ox) { lanterns(ctx, env.t || 0, ox); } },
+        { factor: 0.065, draw: function (c) { street(c); flowers(c); stopSign(c); },
+          after: function (ctx, env, K, ox) { strollers(ctx, env.t || 0, ox); } }
+      ];
+    },
+    // Low sun rays and rising dust.
+    frontLayers: function () { return [{ factor: 0, draw: rays, after: motes }]; }
+  });
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

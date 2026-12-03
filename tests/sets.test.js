@@ -105,3 +105,77 @@ test('sway stays within its amount', () => {
     assert.ok(Math.abs(s) <= 3, 'sway ' + s);
   }
 });
+
+// A stand-in ctx that rasterises fills into a map "x,y" -> "style@alpha".
+function rasterCtx() {
+  const ctx = fakeCtx();
+  ctx.fillStyle = '#000';
+  ctx.globalAlpha = 1;
+  ctx.px = new Map();
+  ctx.styles = new Set();
+  ctx.fillRect = (x, y, w, h) => {
+    ctx.styles.add(ctx.fillStyle);
+    for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) ctx.px.set((x + i) + ',' + (y + j), ctx.fillStyle + '@' + ctx.globalAlpha);
+  };
+  return ctx;
+}
+function backAt(name, markX, look, t) {
+  const ctx = rasterCtx();
+  TM.sets[name].back(ctx, { t: t || 2, markX, look, bleed: {}, strip: null });
+  return ctx;
+}
+function samePixels(a, b) {
+  if (a.px.size !== b.px.size) return false;
+  for (const [k, v] of a.px) if (b.px.get(k) !== v) return false;
+  return true;
+}
+
+test('every look defines bg, sheet, ink, bot and link', () => {
+  for (const look of LOOKS) {
+    for (const key of ['bg', 'sheet', 'ink', 'bot', 'link']) {
+      assert.match(TM.looks[look][key], /^#[0-9A-Fa-f]{6}$/, look + '.' + key);
+    }
+  }
+});
+
+test('the paper look uses the Journal colours exactly', () => {
+  const p = TM.looks.paper;
+  assert.deepStrictEqual([p.bg, p.sheet, p.ink, p.bot, p.link], ['#F5D9E1', '#FCEEF2', '#2A1E24', '#5A3DA6', '#990000']);
+});
+
+test('the look reaches the drawing of the B sets', () => {
+  for (const name of ['b1', 'b7']) {
+    const paper = backAt(name, 320, 'paper'), corp = backAt(name, 320, 'corp');
+    assert.ok(paper.styles.has(TM.looks.paper.bg), name + ' paper draws the paper background');
+    assert.ok(!corp.styles.has(TM.looks.paper.bg), name + ' corp does not');
+    assert.ok(corp.styles.has(TM.looks.corp.bg), name + ' corp draws the corp background');
+  }
+});
+
+test('the backdrop moves with Mark (parallax) and is steady when he is still', () => {
+  for (const name of Object.keys(TM.sets)) {
+    const look = name.charAt(0) === 'b' ? 'paper' : undefined;
+    assert.ok(samePixels(backAt(name, 320, look), backAt(name, 320, look)), name + ' is deterministic');
+    assert.ok(!samePixels(backAt(name, 0, look), backAt(name, 639, look)), name + ' shifts with markX');
+  }
+});
+
+test('the title draws sets a1 and b1, the finale a7 and b7', () => {
+  const calls = [];
+  const saved = {};
+  for (const name of Object.keys(TM.sets)) {
+    saved[name] = TM.sets[name].back;
+    TM.sets[name].back = function (ctx, env) { calls.push(name); return saved[name].call(this, ctx, env); };
+  }
+  try {
+    const g = TM.game.create(TM.scenes);
+    TM.view.draw(fakeCtx(), g, { time: 1 });
+    assert.deepStrictEqual(calls.slice().sort(), ['a1', 'b1']);
+    calls.length = 0;
+    g.phase = 'finale'; g.phaseT = 5; g.crowdA = ['john']; g.crowdB = ['captcha'];
+    TM.view.draw(fakeCtx(), g, { time: 2 });
+    assert.deepStrictEqual(calls.slice().sort(), ['a7', 'b7']);
+  } finally {
+    for (const name of Object.keys(saved)) TM.sets[name].back = saved[name];
+  }
+});

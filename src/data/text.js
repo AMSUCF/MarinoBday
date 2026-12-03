@@ -59,7 +59,12 @@
       plinths: ['Ted is Dead', 'The Grand Hotel Galactic Center', 'Hermeneutic Machine Variation VIII'],
       lateBreaking: 'Late-Breaking Works (6 minutes each)',
       closing: 'Closing and Awards',
-      coaches: 'Proceed to coaches 17:30 · Dinner cruise boards 19:30'
+      coaches: 'Proceed to coaches 17:30 · Dinner cruise boards 19:30',
+      // Street and room signs drawn in the sets.
+      placeJC: 'Place Jacques-Cartier',
+      rueSaintPaul: 'Rue Saint-Paul',
+      arret: 'ARRÊT',
+      roomsHeader: 'ROOMS'
     }
   };
 

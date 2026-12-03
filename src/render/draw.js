@@ -11,6 +11,7 @@
   // Filled polygon from a flat list [x0, y0, x1, y1, ...], scanned one pixel
   // row at a time (sampled at the row's centre, even-odd rule).
   var xs = [];
+  function byNumber(a, b) { return a - b; }
   function poly(ctx, pts, color) {
     var n = pts.length >> 1, i, minY = Infinity, maxY = -Infinity;
     for (i = 0; i < n; i++) { minY = Math.min(minY, pts[i * 2 + 1]); maxY = Math.max(maxY, pts[i * 2 + 1]); }
@@ -22,7 +23,7 @@
         if ((y1 <= sy && y2 > sy) || (y2 <= sy && y1 > sy)) xs[k++] = x1 + (sy - y1) * (x2 - x1) / (y2 - y1);
       }
       xs.length = k;
-      xs.sort(function (a, b) { return a - b; });
+      xs.sort(byNumber);
       for (i = 0; i + 1 < k; i += 2) {
         var a = Math.round(xs[i]), b = Math.round(xs[i + 1]);
         if (b > a) ctx.fillRect(a, y, b - a, 1);
@@ -85,9 +86,19 @@
     return s === 0 ? 0 : s;
   }
 
+  // The x offset to add to a layer drawn at this parallax factor. This is
+  // the one place the sign convention lives: layers slide against Mark.
+  function shift(markX, factor) {
+    var s = -parallax(markX, factor);
+    return s === 0 ? 0 : s;
+  }
+
   // Static geometry: run fn once against a recording ctx and keep the list of
   // fills, merging runs of same-coloured pixels on a row. replay() redraws the
-  // list at an offset each frame without allocating.
+  // list at an offset each frame without allocating. A recorded layer may only
+  // set fillStyle and globalAlpha and call fillRect (everything in this file,
+  // TM.font.text and TM.figures.hat do only that); anything else throws.
+  var RECORDABLE = { fillStyle: 1, globalAlpha: 1, fillRect: 1 };
   function record(fn) {
     var list = [], style = '#000', alpha = 1;
     var rc = {
@@ -103,6 +114,21 @@
         list.push(x, y, w, h, style, alpha);
       }
     };
+    if (typeof Proxy !== 'undefined') {
+      var refuse = function (prop) {
+        throw new Error('TM.draw.record: a recorded layer may only set fillStyle/globalAlpha and call fillRect, not "' + String(prop) + '"');
+      };
+      rc = new Proxy(rc, {
+        get: function (target, prop) {
+          if (typeof prop === 'symbol' || RECORDABLE[prop]) return target[prop];
+          return refuse(prop);
+        },
+        set: function (target, prop, value) {
+          if (prop === 'fillStyle' || prop === 'globalAlpha') { target[prop] = value; return true; }
+          return refuse(prop);
+        }
+      });
+    }
     fn(rc);
     return list;
   }
@@ -161,7 +187,7 @@
 
   TM.draw = {
     rect: rect, poly: poly, disc: disc, lightCone: lightCone, glow: glow,
-    parallax: parallax, sway: sway, tiles: tiles, record: record, replay: replay, alpha: withAlpha
+    parallax: parallax, shift: shift, sway: sway, tiles: tiles, record: record, replay: replay, alpha: withAlpha
   };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
