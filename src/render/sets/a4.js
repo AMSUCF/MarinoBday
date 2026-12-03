@@ -30,7 +30,8 @@
     R(c, -20, 0, 680, 176, WALL);
     R(c, -20, 0, 680, 12, CEIL);
     R(c, -20, 12, 680, 2, WALL_D);
-    for (var x = 20; x < 640; x += 120) { R(c, x, 3, 56, 6, LIGHT); R(c, x, 8, 56, 1, WALL_D); }
+    // the panels start clear of the strip label in the top left
+    for (var x = 100; x < 640; x += 120) { R(c, x, 3, 56, 6, LIGHT); R(c, x, 8, 56, 1, WALL_D); }
     R(c, -20, 118, 680, 32, WALL_S);
     R(c, -20, 118, 680, 2, WALL_D);
     for (x = 0; x < 660; x += 48) R(c, x, 122, 1, 26, WALL_D);

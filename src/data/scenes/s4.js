@@ -7,8 +7,10 @@
   // ELIZA sits on the upper left walkway, under Deena's slide in A. B has a
   // bookcase three tiles tall on the floor: B is held there while A runs on,
   // and B's way over is the low step and the top of the bookcase; the right
-  // wall re-aligns the two. B's second cursor is beside ELIZA, for PARRY on
-  // the floor, where A has the conference table to stand by.
+  // wall re-aligns the two. B's second cursor is on the right middle
+  // walkway, the step below the first: B takes one up to ELIZA, comes back
+  // across the middle walkways for the other and drops to PARRY on the
+  // floor, where A has the conference table to stand on.
   TM.scenes.push({
     id: 4,
     time: [14, 26],
@@ -38,9 +40,9 @@
         '........................................',
         '........................................',
         '........................................',
-        '...h......1...................h.........',
+        '..........1...................h.........',
         '...========.............========........',
-        '........................................',
+        '..................................h.....',
         '...........=====...=====........====....',
         '..........................#.............',
         '.......===............===.#.........===.',
@@ -52,7 +54,7 @@
         { id: 'parry', greet: 'Who sent you?', thanks: 'Fine. But I know about the bookies.' }
       ]
     },
-    solution: 'R118 RJ1 R60 R80 L18 LJ1 L5 _25 RJ1 R20 R130 LJ1 L20 _12 LJ1 L14 _22 LJ1 L40 L50 L30 L22 LJ1 L30 L10 L15 LJ1 L20 L30 L34 R60 R60 R12'
+    solution: 'R118 RJ1 R60 R80 L18 LJ1 L5 _25 RJ1 R20 R130 LJ1 L20 _12 LJ1 L14 _22 LJ1 L40 L50 L30 L22 LJ1 L30 L10 L15 LJ1 L20 R30 R20 RJ1 R30 R10 RJ1 R30 R30 R30 R26 _8 LJ1 L30 L50 L30 L25 _16'
   });
   TM.scenes.sort(function (x, y) { return x.id - y.id; });
 

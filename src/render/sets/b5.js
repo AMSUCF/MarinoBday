@@ -19,6 +19,9 @@
   var PX0 = 20, PX1 = 620, PY0 = 18;     // the page
   var MARGIN = 92;                       // the red margin rule
   var NOTES = [[26, 40, 0], [26, 70, 2], [26, 104, 1]];
+  // The note the bot is writing, every prefix made once.
+  var TYPING = [];
+  for (var i = 0; i <= P.marginNotes[0].length; i++) TYPING.push(P.marginNotes[0].slice(0, i));
 
   // The viewer around the page.
   function viewer(c, K) {
@@ -75,7 +78,7 @@
     }
     R(c, 66, 50, 22, 1, K.purple); R(c, 86, 48, 2, 5, K.purple);
     // the folio
-    TM.font.text(c, P.folio, 520, 150, K.pageInk, 1);
+    TM.font.text(c, P.folio, 540, 150, K.pageInk, 1);
   }
 
   // The headline, painted over the high walkways as solid bars of type.
@@ -138,9 +141,12 @@
   function moving(ctx, K, t, ox) {
     if (Math.floor(t * 2) % 2) R(ctx, ox + 302, PY0 + 102, 1, 9, K.purple);
     var p = (t % 5) / 5;
-    D.alpha(ctx, 0.35, function () { R(ctx, ox + 318, PY0 + 113, Math.round(150 * Math.min(1, p * 1.4)), 6, K.bot); });
-    var note = P.marginNotes[0], len = Math.floor(t * 4) % (note.length + 8);
-    TM.font.text(ctx, note.slice(0, Math.min(len, note.length)), ox + 560, PY0 + 22, K.purple, 1);
+    var old = typeof ctx.globalAlpha === 'number' ? ctx.globalAlpha : 1;
+    ctx.globalAlpha = old * 0.35;
+    R(ctx, ox + 318, PY0 + 113, Math.round(150 * Math.min(1, p * 1.4)), 6, K.bot);
+    ctx.globalAlpha = old;
+    var n = TYPING.length - 1, len = Math.floor(t * 4) % (n + 8);
+    TM.font.text(ctx, TYPING[Math.min(len, n)], ox + 560, PY0 + 22, K.purple, 1);
   }
 
   TM.sets.define('b5', {

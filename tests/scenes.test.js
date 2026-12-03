@@ -96,6 +96,34 @@ test('each side uses at least three distinct platform rows', () => {
   }
 });
 
+// Pickups are generic: Mark hands one to the first person he touches, so a
+// pickup close to any person is a shortcut. Scene 7 predates this rule (each
+// hat sits a few tiles from the other person) and is exempt.
+const PICKUP_DISTANCE_EXEMPT = [7];
+test('in every scene each pickup is at least 15 tiles (|dx| + |dy|) from the nearest person on its side', () => {
+  for (const s of TM.scenes) {
+    if (PICKUP_DISTANCE_EXEMPT.includes(s.id)) continue;
+    for (const side of ['a', 'b']) {
+      const level = TM.level.parse(s[side].rows);
+      for (const k of level.pickups) {
+        const d = Math.min(...level.people.map(p => Math.abs(p.x - k.x) + Math.abs(p.y - k.y)));
+        assert.ok(d >= 15 * C.TILE, 'scene ' + s.id + ' side ' + side + ' pickup at ' + k.x + ',' + k.y + ' is ' + d + ' px from a person');
+      }
+    }
+  }
+});
+
+test("scene 5's solution bounces Mark on side a at least once", () => {
+  const i = TM.scenes.findIndex(s => s.id === 5);
+  const g = begun(i);
+  let bounces = 0;
+  for (const input of parseScript(TM.scenes[i].solution)) {
+    if (g.phase !== 'scene') break;
+    for (const e of TM.game.step(g, input, C.DT)) if (e.type === 'bounce' && e.side === 'a') bounces++;
+  }
+  assert.ok(bounces >= 1, 'no bounce on side a');
+});
+
 test('each scene finishes with no input at all within 48 seconds', () => {
   TM.scenes.forEach((s, i) => {
     const g = begun(i);

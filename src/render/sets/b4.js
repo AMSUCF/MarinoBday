@@ -23,6 +23,7 @@
   var PX = 168;                 // ELIZA's shelf: the brass plate hangs here
   var TX = 98;                  // and the teletype paper comes down here
   var FX = 474;                 // the ficus
+  var COLON_X = 400 + TM.font.width(P.uptime.split(':')[0], 1); // the uptime display's colon
 
   // The wall: pale stripes, the ceiling, the teal brand stripe, the floor line.
   function room(c, K) {
@@ -59,7 +60,7 @@
     R(c, 396, 32, uw, 13, K.ink);
     TM.font.text(c, P.uptime, 400, 34, K.bot, 1);
     // the rebrand poster with its FREEMIUM badge
-    var px = 528, py = 22, pw = 100, ph = 66;
+    var px = 528, py = 20, pw = 100, ph = 60; // its foot clears the cursor on the walkway below
     R(c, px, py, pw, ph, K.link);
     R(c, px, py + ph - 14, pw, 14, K.bot);
     var jl = TM.font.wrap(P.journal, pw - 10, 1);
@@ -141,9 +142,9 @@
 
   // The uptime colon blinks; the poster's badge throbs.
   function blink(ctx, K, t, ox) {
-    if (Math.floor(t * 2) % 2) R(ctx, ox + 400 + TM.font.width(P.uptime.split(':')[0], 1), 34, 4, 9, K.ink);
+    if (Math.floor(t * 2) % 2) R(ctx, ox + COLON_X, 34, 4, 9, K.ink);
     var s = Math.floor(t * 3) % 6 === 0 ? 1 : 0;
-    if (s) R(ctx, ox + 598 - 14, 60, 28, 1, K.sheet);
+    if (s) R(ctx, ox + 598 - 14, 52, 28, 1, K.sheet);
   }
 
   // A consultant crosses the office with a tablet.
