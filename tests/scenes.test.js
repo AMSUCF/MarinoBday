@@ -133,10 +133,6 @@ test('each scene finishes with no input at all within 48 seconds', () => {
   });
 });
 
-test('scene ids are unique, ascending and within 1..7', () => {
-  const ids = TM.scenes.map(s => s.id);
-  ids.forEach((id, i) => {
-    assert.ok(Number.isInteger(id) && id >= 1 && id <= 7, `id ${id}`);
-    if (i > 0) assert.ok(id > ids[i - 1], 'ascending and unique');
-  });
+test('scene ids are exactly 1..7', () => {
+  assert.deepStrictEqual(TM.scenes.map(s => s.id), [1, 2, 3, 4, 5, 6, 7]);
 });

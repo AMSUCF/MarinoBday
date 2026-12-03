@@ -89,7 +89,13 @@
       footnotes: ['1 Ibid.', '2 Citation pending.', '3 Ribbit.', '4 Op. cit.', '5 See above.'],
       marginNotes: ['cite?', 'see me', 'says who?'],
       folio: 'Vol. 5 · p. 5',
-      fig: 'Fig. 1'
+      fig: 'Fig. 1',
+      // Scene 6: the karaoke bar's neon; the commencement stage's bunting,
+      // the terminal's corner and its prompt.
+      microOuvert: 'Micro Ouvert',
+      gradaition: 'PhuD GradAItion',
+      pipeline: 'UNDERACADEMY // PIPELINE',
+      prompt: '> confer --nothing'
     }
   };
 
