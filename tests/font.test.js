@@ -54,6 +54,22 @@ test('circumflex capitals differ from grave capitals', () => {
   assert.notDeepEqual(TM.font.glyphs['ê'], TM.font.glyphs['è']);
 });
 
+test('accented capitals keep their base letter: distinct bodies per accent, A open at the bottom', () => {
+  const caps = Array.from('ÀÂÉÈÊÎÔÛ');
+  const g = TM.font.glyphs;
+  for (const a of caps) for (const b of caps) {
+    if (a >= b || g[a].slice(0, 2).join() !== g[b].slice(0, 2).join()) continue;
+    assert.notDeepEqual(g[a].slice(2), g[b].slice(2), a + ' and ' + b + ' have the same body');
+  }
+  for (const ch of 'ÀÂ') {
+    assert.equal(g[ch][6], '#...#', ch);
+    assert.equal(g[ch][4], '#####', ch);
+    assert.equal(g[ch][2], '..#..', ch);
+  }
+  assert.deepEqual(g['É'].slice(2).filter(r => r === '#####').length, 2);
+  assert.notDeepEqual(g['À'].slice(2), g['Ô'].slice(2));
+});
+
 test('width counts 6 pixels per character minus the last gap', () => {
   assert.equal(TM.font.width('ABC'), 17);
   assert.equal(TM.font.width('ABC', 2), 34);
