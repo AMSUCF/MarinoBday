@@ -283,6 +283,57 @@
     darken(ctx, (s - SHUT.fade) / (SHUT.dark - SHUT.fade));
   }
 
+  // ---- the ticker -----------------------------------------------------------
+
+  // Memory B's news ticker, its sticky header bar: one line of capitals on
+  // the 8 px divider band (whole-screen coordinates), scrolling right to left
+  // at TICK.speed px a second, a small diamond in the look's bot colour
+  // between lines. Capitals fill glyph rows 0-6, so they sit inside the band
+  // with a row to spare below, against B's top edge (A's floor above is
+  // dark everywhere). The lines are measured once per list.
+  var TICK = { speed: 30, gap: 21 };
+  var tickMemo = { lines: null, items: [], total: 0 };
+  function tickerItems(lines) {
+    if (tickMemo.lines !== lines) {
+      var items = [], total = 0;
+      for (var i = 0; i < lines.length; i++) {
+        var s = String(lines[i]).toUpperCase(), w = F().width(s, 1);
+        items.push({ s: s, x: total, w: w });
+        total += w + TICK.gap;
+      }
+      tickMemo = { lines: lines, items: items, total: total };
+    }
+    return tickMemo;
+  }
+  function diamond(ctx, cx, y, c) {
+    R(ctx, cx, y + 1, 1, 1, c);
+    R(ctx, cx - 1, y + 2, 3, 1, c);
+    R(ctx, cx - 2, y + 3, 5, 1, c);
+    R(ctx, cx - 1, y + 4, 3, 1, c);
+    R(ctx, cx, y + 5, 1, 1, c);
+  }
+  function ticker(ctx, lines, t, K) {
+    K = look(K);
+    var y = C.STRIP_H, T = tickerItems(lines || []);
+    R(ctx, 0, y, C.W, C.DIV, K.ink);
+    if (T.total <= 0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, y, C.W, C.DIV);
+    ctx.clip();
+    var off = Math.floor((Math.max(0, t || 0) * TICK.speed) % T.total);
+    for (var base = -off; base < C.W; base += T.total) {
+      for (var i = 0; i < T.items.length; i++) {
+        var it = T.items[i], x = base + it.x;
+        if (x >= C.W) break;
+        if (x + it.w + TICK.gap <= 0) continue;
+        F().text(ctx, it.s, x, y, K.sheet, 1);
+        diamond(ctx, x + it.w + Math.floor(TICK.gap / 2), y, K.bot);
+      }
+    }
+    ctx.restore();
+  }
+
   // ---- whole screen ---------------------------------------------------------
 
   function fade(ctx, a) {
@@ -388,7 +439,7 @@
   TM.ui = {
     label: label, caption: caption, captionBox: captionBox, overlaps: overlaps,
     bubbleBox: bubbleBox, bubble: bubble, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
-    shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage,
+    shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage, ticker: ticker,
     FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER,
     SWEEP: { seconds: SWEEP_S, band: BAND, barH: BAR_H }
   };

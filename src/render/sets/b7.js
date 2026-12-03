@@ -1,18 +1,25 @@
 (function (root) { var TM = root.TM = root.TM || {};
 
   // Memory B, scene 7: the Journal's masthead as a place, at dinner time.
-  // Layers, back to front: the paper sky with its masthead rules and a low
-  // evening sun; the masthead's serif letters standing as buildings, lit
+  // Layers, back to front: the sky (the page on paper, a dark screen at
+  // dusk in the terminal look the scene plays in) with its masthead rules
+  // and a low evening sun; the masthead's serif letters standing as buildings, lit
   // windows and doors in their stems, with the upside-down pig seal hung
   // between them and a string of lanterns; the canal with a long-tail boat
   // going by; the quay with the coach board and the banquet table. In front:
   // lamp glow.
 
   // This set's colours on top of TM.looks (bg, sheet, ink, bot, link, rule, shade).
+  // On paper the sky is the page; in the terminal look (where the scene
+  // plays) it is dusk, a dark screen with a faint grid, and the masthead's
+  // letters stand in tan with their windows lit, red lanterns between them.
   var EXTRAS = {
-    paper: { letter: '#c99aae', letterS: '#b3859a', sun: '#f7b0a0', water: '#9d8fc4', waterL: '#c9bfe6', lamp: '#ffd98a', pig: '#f4a6b8', pigD: '#d97a92' },
-    corp: { letter: '#8fa3b5', letterS: '#7a8ea1', sun: '#9fd6d2', water: '#4f7f96', waterL: '#9cc3d3', lamp: '#e8fbff', pig: '#f4a6b8', pigD: '#d97a92' },
-    term: { letter: '#b89868', letterS: '#a08356', sun: '#e8784a', water: '#6a5a3a', waterL: '#a8946a', lamp: '#ffe08a', pig: '#f4a6b8', pigD: '#d97a92' }
+    paper: { sky: '#F5D9E1', skyRule: '#ebc4d1', grid: null, mast: '#2A1E24', post: '#2A1E24',
+      letter: '#c99aae', letterS: '#b3859a', sun: '#f7b0a0', water: '#9d8fc4', waterL: '#c9bfe6', lamp: '#ffd98a', pig: '#f4a6b8', pigD: '#d97a92' },
+    corp: { sky: '#c9d3dc', skyRule: '#b9c5cf', grid: null, mast: '#1d2a36', post: '#1d2a36',
+      letter: '#8fa3b5', letterS: '#7a8ea1', sun: '#9fd6d2', water: '#4f7f96', waterL: '#9cc3d3', lamp: '#e8fbff', pig: '#f4a6b8', pigD: '#d97a92' },
+    term: { sky: '#1c120a', skyRule: '#2a1c12', grid: '#2a1c12', mast: '#e0cfa6', post: '#8a7350',
+      letter: '#b89868', letterS: '#7c6444', sun: '#c8402a', water: '#2e2418', waterL: '#a8946a', lamp: '#ffd27a', pig: '#f4a6b8', pigD: '#d97a92' }
   };
 
   var D = TM.draw, R = D.rect, P = TM.text.posters;
@@ -90,12 +97,13 @@
 
   function sky(c, K) {
     {
-      R(c, 0, 0, 640, 176, K.bg);
-      for (var y = 46; y < 120; y += 10) R(c, 0, y, 640, 1, K.rule);
+      R(c, 0, 0, 640, 176, K.sky);
+      if (K.grid) for (var x = 16; x < 640; x += 32) R(c, x, 6, 1, 112, K.grid);
+      for (var y = 46; y < 120; y += 10) R(c, 0, y, 640, 1, K.skyRule);
       D.alpha(c, 0.4, function () { D.disc(c, 424, 74, 30, K.sun); });
       D.disc(c, 424, 74, 18, K.sun);
       // the masthead's rules
-      R(c, 0, 0, 640, 1, K.ink);
+      R(c, 0, 0, 640, 1, K.mast);
       R(c, 0, 2, 640, 2, K.link);
     }
   }
@@ -123,8 +131,8 @@
       }
       // the coach board on two posts
       var lines = TM.font.wrap(P.coaches, 114, 1), bx = 494, by = 42, bh = lines.length * 11 + 7;
-      R(c, bx + 8, by + bh, 2, 136 - by - bh, K.ink);
-      R(c, bx + 116, by + bh, 2, 136 - by - bh, K.ink);
+      R(c, bx + 8, by + bh, 2, 136 - by - bh, K.post);
+      R(c, bx + 116, by + bh, 2, 136 - by - bh, K.post);
       R(c, bx, by, 126, bh, K.sheet);
       R(c, bx, by, 126, 2, K.ink);
       R(c, bx, by + bh - 2, 126, 2, K.link);
@@ -143,8 +151,8 @@
       // lamp posts on the quay
       var posts = POSTS;
       for (var i = 0; i < posts.length; i++) {
-        R(c, posts[i], 104, 2, 46, K.ink);
-        R(c, posts[i] - 3, 98, 8, 6, K.ink);
+        R(c, posts[i], 104, 2, 46, K.post);
+        R(c, posts[i] - 3, 98, 8, 6, K.post);
         R(c, posts[i] - 2, 99, 6, 4, K.lamp);
       }
     }
@@ -177,12 +185,12 @@
     var a = 96, b = 546;
     for (var x = a; x < b; x += 4) {
       var u = (x - a) / (b - a);
-      R(ctx, ox + x, Math.round(34 + Math.sin(u * Math.PI) * 12), 4, 1, K.ink);
+      R(ctx, ox + x, Math.round(34 + Math.sin(u * Math.PI) * 12), 4, 1, K.post);
     }
     for (var k = 0; k < 9; k++) {
       var lx = a + 25 + k * 50, u2 = (lx - a) / (b - a), ly = Math.round(34 + Math.sin(u2 * Math.PI) * 12) + 1;
       var sw = D.sway(t, 1.8 + k * 0.15, 1, k);
-      R(ctx, ox + lx + sw, ly, 1, 2, K.ink);
+      R(ctx, ox + lx + sw, ly, 1, 2, K.post);
       R(ctx, ox + lx - 3 + sw, ly + 2, 7, 6, k % 2 ? K.link : K.bot);
       R(ctx, ox + lx - 1 + sw, ly + 4, 3, 2, K.lamp);
     }
@@ -214,9 +222,13 @@
   }
 
   TM.sets.define('b7', {
-    label: '#2A1E24', caption: '#2A1E24', captionShadow: '#FCEEF2', greet: '#5A3DA6',
-    tile: TM.looks.tile('paper'),
+    label: { paper: '#2A1E24', corp: '#1d2a36', term: '#e0cfa6' },
+    caption: { paper: '#2A1E24', corp: '#1d2a36', term: '#efe3c4' },
+    captionShadow: { paper: '#FCEEF2', corp: '#eef3f6', term: '#1c120a' },
+    greet: '#5A3DA6',
+    tile: TM.looks.tile('term'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    dress: true,
     layers: function () {
       return [
         { factor: 0, draw: sky },

@@ -198,6 +198,7 @@
     label: '#1d2a36', caption: '#1d2a36', captionShadow: '#eef3f6', greet: '#1f6a8a',
     tile: TM.looks.tile('corp'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    dress: { badge: false }, // the rebrand poster carries the FREEMIUM badge
     layers: function () {
       return [
         { factor: 0.01, draw: room },

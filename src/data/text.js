@@ -15,25 +15,35 @@
     reload: 'Reload',
     finaleCaption: 'IMG_20180816_143112.jpg',
 
-    // Memory B's news ticker: the Journal's running jokes mixed with the program.
+    // Memory B's news ticker on the divider: the Journal's running jokes mixed
+    // with the program. It is set in capitals inside 8 px, so no line may
+    // use a letter that hangs below the baseline (no commas or semicolons).
     ticker: [
       'Conferring Nothing Since Forever',
-      'Education with a point. The point is now billable.',
-      'Colleagues, Digressors, and those of you still on the Wait List',
-      'Zero em dashes remain',
-      'Em dashes remain banned; semicolons report feeling watched',
-      'Each paragraph costs the energy output of a small medieval village',
-      'Dining services: the Limerick Diet',
       'ARDIN General Assembly 13:50',
+      'Education with a point. The point is now billable.',
       'Can LLMs Generate Horror Atmosphere? Ask Advising Unit 42',
-      'Creative Drift detected in Memory B',
-      'NextPage',
-      'When the Loop Closes',
-      'Adapt | abilities',
+      'Colleagues and Digressors: the Wait List thanks you for waiting',
       'Tuk-Tuk at Night (sign-up required)',
+      'Zero em dashes remain',
+      'NextPage',
+      'Each paragraph costs the energy output of a small medieval village',
       'Late-Breaking Works (6 minutes each)',
+      'Creative Drift detected in Memory B',
+      'Dining services: the Limerick Diet',
+      'When the Loop Closes',
+      'Em dashes remain banned. Semicolons report feeling watched.',
+      'Adapt | abilities · Sri Sattha Building · 2nd floor',
+      'Reviewer 2 automated. Morale unchanged.',
+      'Forecast: cloudy with a chance of tuition',
+      'Closing and Awards',
+      'The pig looks blurrier today',
+      'Each reload is peer review',
+      'Unaccredited since 2011',
+      'Commencement is continuous. Please remain seated.',
       'Proceed to coaches 17:30 · Dinner cruise boards 19:30',
-      'Closing and Awards'
+      'Citations marked to market',
+      'Free University of the Wait List: now enrolling'
     ],
 
     // Signage and posters, keyed by short name. Titles are quoted from the
@@ -83,6 +93,7 @@
       sortie: 'SORTIE',
       mit: 'MIT, 1966',
       freemium: 'FREEMIUM',
+      citations: 'CITATIONS',
       diploma: 'Confers Nothing',
       uptime: 'Uptime: 60 years',
       // Scene 5: Sainte-Catherine's street sign and shops; the journal page.

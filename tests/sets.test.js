@@ -143,6 +143,52 @@ test('the paper look uses the Journal colours exactly', () => {
   assert.deepStrictEqual([p.bg, p.sheet, p.ink, p.bot, p.link], ['#F5D9E1', '#FCEEF2', '#2A1E24', '#5A3DA6', '#990000']);
 });
 
+test('the seven scenes show B in paper, then corp, then term', () => {
+  assert.deepStrictEqual(TM.scenes.map(s => s.b.look), ['paper', 'paper', 'paper', 'corp', 'corp', 'term', 'term']);
+});
+
+// Every string a B set puts on screen in one frame. The B set files are
+// loaded again first, so nothing is left in their recorded-layer caches.
+function stringsDrawn(scene, t) {
+  const path = require('path');
+  for (let n = 1; n <= 7; n++) {
+    const file = path.join(__dirname, '..', 'src', 'render', 'sets', 'b' + n + '.js');
+    delete require.cache[require.resolve(file)];
+    require(file);
+  }
+  const seen = [], orig = TM.font.text;
+  TM.font.text = function (ctx, str) { seen.push(String(str)); return orig.apply(this, arguments); };
+  try {
+    const set = TM.sets[scene.b.set], env = { t, markX: 320, look: scene.b.look, bleed: {}, strip: stripFor(scene, 'b') };
+    set.back(fakeCtx(), env);
+    set.front(fakeCtx(), env);
+  } finally { TM.font.text = orig; }
+  return seen;
+}
+const COUNTER = /^\d{1,3}(,\d{3})+$/;
+function counterValue(strings) {
+  const s = strings.find(x => COUNTER.test(x));
+  return s ? Number(s.replace(/,/g, '')) : null;
+}
+
+test('each look dresses B its own way: FREEMIUM and a citation count in corp, the pipeline in term, once each', () => {
+  for (const scene of TM.scenes) {
+    const seen = stringsDrawn(scene, 2), look = scene.b.look;
+    const count = s => seen.filter(x => x.indexOf(s) >= 0).length;
+    const where = 'scene ' + scene.id + ' (' + look + ')';
+    assert.strictEqual(count(TM.text.posters.freemium), look === 'corp' ? 1 : 0, where + ' FREEMIUM');
+    assert.strictEqual(count(TM.text.posters.pipeline), look === 'term' ? 1 : 0, where + ' pipeline label');
+    assert.strictEqual(counterValue(seen) !== null, look === 'corp', where + ' citation counter');
+  }
+});
+
+test('the citation count climbs slowly as the scene goes on', () => {
+  const scene = TM.scenes.find(s => s.b.look === 'corp');
+  const early = counterValue(stringsDrawn(scene, 2)), late = counterValue(stringsDrawn(scene, 20));
+  assert.ok(late > early, early + ' then ' + late);
+  assert.ok(late - early <= 60, 'slowly: ' + (late - early) + ' in 18 s');
+});
+
 test('the look reaches the drawing of the B sets', () => {
   for (const name of ['b1', 'b7']) {
     const paper = backAt(name, 320, 'paper'), corp = backAt(name, 320, 'corp');

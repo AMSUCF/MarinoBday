@@ -4,15 +4,15 @@
   // framed by the corporate rebrand. Layers, back to front: the blue-grey
   // viewer with its teal stripe and toolbar; the pink page (ruled lines, a
   // red margin rule, the running head, two columns of body text, margin notes
-  // in the bot's hand, "Fig. 1" of a canopy of pink balls, a FREEMIUM tag,
-  // the folio). In front: the headline type painted over the two high
+  // in the bot's hand, "Fig. 1" of a canopy of pink balls, the folio); the
+  // look's FREEMIUM badge and citation count sit in the viewer's corner. In front: the headline type painted over the two high
   // walkways, the footnotes under their ledges, the drop cap painted over its
   // tiles, and things that move (a caret, a highlighter, a note being
   // written).
 
   // This set's colours on top of TM.looks (bg, sheet, ink, bot, link, rule, shade).
   var EXTRAS = {
-    paper: { page: '#F5D9E1', pageRule: '#ebc4d1', pageInk: '#2A1E24', purple: '#5A3DA6', red: '#990000', faint: '#d6a8b8', orange: '#f39a4a', ball: '#ff4f9a' }
+    paper: { page: '#F5D9E1', pageRule: '#ebc4d1', pageInk: '#2A1E24', purple: '#5A3DA6', red: '#990000', faint: '#d6a8b8', ball: '#ff4f9a' }
   };
 
   var D = TM.draw, R = D.rect, P = TM.text.posters;
@@ -23,12 +23,13 @@
   var TYPING = [];
   for (var i = 0; i <= P.marginNotes[0].length; i++) TYPING.push(P.marginNotes[0].slice(0, i));
 
-  // The viewer around the page.
+  // The viewer around the page; its toolbar stops short of the corner,
+  // where the look's badge and citation count sit.
   function viewer(c, K) {
     R(c, -20, 0, 680, 176, K.bg);
     R(c, -20, 15, 680, 2, K.bot);
-    for (var k = 0; k < 4; k++) R(c, 560 + k * 16, 4, 8, 5, K.shade);
-    R(c, 500, 4, 48, 5, K.sheet);
+    for (var k = 0; k < 4; k++) R(c, 320 + k * 16, 4, 8, 5, K.shade);
+    R(c, 388, 4, 48, 5, K.sheet);
   }
 
   // Body text as words: short bars on the ruled lines.
@@ -65,11 +66,6 @@
     for (k = 0; k < 9; k++) { R(c, fx + 4 + k * 4, fy + 6 + (k % 2), 2, 2, K.ball); R(c, fx + 5 + k * 4, fy + 12 + ((k + 1) % 2), 2, 2, K.ball); }
     R(c, fx + 16, fy + 16, 8, 6, '#9a7470');
     TM.font.text(c, P.fig, fx + 2, fy + 23, K.pageInk, 1);
-    // the FREEMIUM tag pinned to the corner
-    var fw = TM.font.width(P.freemium, 1) + 8;
-    R(c, PX1 - fw - 8, PY0 + 4, fw, 12, K.bot);
-    TM.font.text(c, P.freemium, PX1 - fw - 4, PY0 + 6, K.sheet, 1);
-    D.disc(c, PX1 - fw - 8, PY0 + 4, 2, K.orange);
     // margin notes in the bot's hand, with their marks
     for (k = 0; k < NOTES.length; k++) {
       var n = NOTES[k], s = P.marginNotes[n[2]];
@@ -153,6 +149,7 @@
     label: '#1d2a36', caption: '#2A1E24', captionShadow: '#FCEEF2', greet: '#1f6a8a',
     tile: TM.looks.tile('corp'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    dress: true,
     layers: function () {
       return [
         { factor: 0.005, draw: viewer },

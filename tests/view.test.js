@@ -69,6 +69,34 @@ test('scene endings use the shutter on A and the reload sweep on B; a new scene 
   assert.strictEqual(spy('fade', () => TM.view.draw(fakeCtx(), g, { time: 0.5 })).length, 0);
 });
 
+test('the ticker runs on the divider in B\'s look during the title and scenes, over the fade, and not in the finale', () => {
+  const g = TM.game.create(TM.scenes);
+  let ticks = spy('ticker', () => TM.view.draw(fakeCtx(), g, { time: 3 }));
+  assert.strictEqual(ticks.length, 1, 'title');
+  assert.strictEqual(ticks[0][1], TM.text.ticker);
+  assert.strictEqual(ticks[0][2], 3);
+  assert.strictEqual(ticks[0][3], TM.looks.paper);
+  TM.scenes.forEach((scene, i) => {
+    TM.game.startAt(g, i);
+    // the scene has just started, so it is fading in
+    const order = [];
+    ticks = spy('ticker', () => {
+      const fades = spy('fade', () => {
+        const origF = TM.ui.fade, origT = TM.ui.ticker;
+        TM.ui.fade = function () { order.push('fade'); return origF.apply(this, arguments); };
+        TM.ui.ticker = function () { order.push('ticker'); return origT.apply(this, arguments); };
+        try { TM.view.draw(fakeCtx(), g, { time: 7 }); } finally { TM.ui.fade = origF; TM.ui.ticker = origT; }
+      });
+      assert.strictEqual(fades.length, 1, 'scene ' + scene.id + ' fades in');
+    });
+    assert.strictEqual(ticks.length, 1, 'scene ' + scene.id);
+    assert.strictEqual(ticks[0][3], TM.looks[scene.b.look], 'scene ' + scene.id + ' look');
+    assert.deepStrictEqual(order, ['fade', 'ticker'], 'scene ' + scene.id + ': the fade in does not cover it');
+  });
+  TM.game.atFinale(g, 5);
+  assert.strictEqual(spy('ticker', () => TM.view.draw(fakeCtx(), g, { time: 5 })).length, 0, 'finale');
+});
+
 test('the gap card shows only on the strip that fell', () => {
   const g = TM.game.create(TM.scenes);
   TM.game.startAt(g, 1);

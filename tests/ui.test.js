@@ -139,6 +139,58 @@ test('the reload bar runs from the left edge to its moving end, its button insid
   }
 });
 
+test('the ticker has at least 20 lines, in capitals the pixel font can set inside 7 rows, with no em dash', () => {
+  const lines = TM.text.ticker;
+  assert.ok(lines.length >= 20, lines.length + ' lines');
+  for (const line of lines) {
+    assert.ok(line.indexOf('—') < 0, 'em dash in "' + line + '"');
+    for (const ch of Array.from(line.toUpperCase())) {
+      assert.ok(TM.font.has(ch), '"' + ch + '" from "' + line + '" is not in the font');
+      assert.ok(TM.font.glyphs[ch].length <= 7, '"' + ch + '" from "' + line + '" hangs below the baseline');
+    }
+  }
+});
+
+test('the ticker fills the divider band in the look\'s colours and draws nothing outside it', () => {
+  for (const name of TM.looks.names) {
+    const K = TM.looks[name];
+    for (const t of [0, 1.5, 37, 400]) {
+      const { ctx, rects } = recCtx();
+      TM.ui.ticker(ctx, TM.text.ticker, t, K);
+      assert.ok(rects.some(r => r.x <= 0 && r.x + r.w >= C.W && r.y === C.STRIP_H && r.h === C.DIV && r.c === K.ink), name + ': the bar');
+      assert.ok(rects.filter(r => r.c === K.sheet).length > 50, name + ': the text');
+      assert.ok(rects.some(r => r.c === K.bot), name + ': a separator');
+      for (const r of rects) {
+        assert.ok(r.y >= C.STRIP_H && r.y + r.h <= C.STRIP_H + C.DIV, name + ' outside the band: ' + JSON.stringify(r));
+        assert.ok([K.ink, K.sheet, K.bot].indexOf(r.c) >= 0, name + ' colour ' + r.c);
+      }
+    }
+  }
+});
+
+test('the ticker scrolls right to left at 30 px a second', () => {
+  const lit = t => {
+    const { ctx, rects } = recCtx(), on = new Set();
+    TM.ui.ticker(ctx, TM.text.ticker, t, TM.looks.paper);
+    for (const r of rects) {
+      if (r.c !== TM.looks.paper.sheet) continue;
+      for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) if (x >= 0 && x < C.W) on.add(x + ',' + y);
+    }
+    return on;
+  };
+  for (const t0 of [0, 12, 250]) {
+    const a = lit(t0), b = lit(t0 + 1);
+    let n = 0;
+    for (const k of b) {
+      const [x, y] = k.split(',').map(Number);
+      if (x + 30 >= C.W) continue;
+      assert.ok(a.has((x + 30) + ',' + y), 'at ' + t0 + ' s, ' + k + ' was at x + 30 a second earlier');
+      n++;
+    }
+    assert.ok(n > 100, 'enough text compared: ' + n);
+  }
+});
+
 test('the reload icon is a 9 px ring with a gap and an arrowhead, in one colour', () => {
   const { ctx, rects } = recCtx();
   TM.ui.reloadIcon(ctx, 100, 50, '#123456');

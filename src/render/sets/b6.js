@@ -2,8 +2,8 @@
 
   // Memory B, scene 6: the commencement stage, as the Journal's terminal
   // phase draws it: tan and red on dark, scanlines, monospaced type. Layers,
-  // back to front: the dark hall with a faint grid, "UNDERACADEMY //
-  // PIPELINE" in the corner and a prompt typing itself; the red drapes
+  // back to front: the dark hall with a faint grid (the look's dressing puts
+  // "UNDERACADEMY // PIPELINE" in the corner) and a prompt typing itself; the red drapes
   // behind the stage (dithered folds, rhyming with A's velvet), the "Closing
   // and Awards" banner and the "PhuD GradAItion" bunting swaying on its
   // string; the side wall thumping to the stadium next door, and
@@ -37,9 +37,8 @@
       for (var x = -16; x < 660; x += 32) R(c, x, 8, 1, 152, K.hall2);
       for (var y = 24; y < 160; y += 32) R(c, -20, y, 680, 1, K.hall2);
     });
-    var pw = TM.font.width(P.pipeline, 1);
-    TM.font.text(c, P.pipeline, 632 - pw, 4, K.bg, 1);
-    R(c, 632 - pw, 13, pw, 1, K.bot);
+    // (the "UNDERACADEMY // PIPELINE" header in the corner is the term
+    // look's dressing, drawn by the set kit)
   }
 
   // Scanlines over the whole back wall, recorded once.
@@ -210,6 +209,7 @@
     label: '#e0cfa6', caption: '#efe3c4', captionShadow: '#1c120a', greet: '#ff9a7a',
     tile: TM.looks.tile('term'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    dress: true,
     layers: function () {
       return [
         { factor: 0, draw: hall, after: function (ctx, env, K, ox) { prompt(ctx, K, env.t || 0, ox); } },

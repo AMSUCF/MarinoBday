@@ -74,6 +74,13 @@
     return e;
   }
   function setFor(scene, side) { return scene && TM.sets ? TM.sets[scene[side].set] : null; }
+  // A set's text colour (label, caption, captionShadow): one colour, or one
+  // per look as { paper, corp, term } (a missing look takes paper's).
+  function setColor(set, key, look) {
+    var v = set && set[key];
+    if (v && typeof v === 'object') return v[TM.looks.name(look)] || v.paper;
+    return v;
+  }
 
   // A level that is only a two-tile floor, for the finale's group photos:
   // everyone stands at y 144, clear of the birthday line and B's bar.
@@ -173,7 +180,7 @@
       bbox = TM.ui.bubbleBox(says.text, who.x, who.top - 2, bo);
       used.push(bbox);
     }
-    var ink = (set && set.caption) || INK, sh = set && set.captionShadow;
+    var ink = setColor(set, 'caption', senv.look) || INK, sh = setColor(set, 'captionShadow', senv.look);
     for (i = 0; i < strip.people.length; i++) {
       p = strip.people[i];
       if (!p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, false);
@@ -185,7 +192,7 @@
     if (bbox) TM.ui.paintBubble(ctx, bbox, bo);
 
     if (strip.freeze > 0) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
-    TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, (set && set.label) || LOOK[side].label);
+    TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
     if (after) after();
     ctx.restore();
   }
@@ -229,9 +236,11 @@
     var time = out ? Math.max(0, env.time - game.phaseT) : env.time;
     drawStrip(ctx, game.a, 'a', scene, game, time, out && function () { TM.ui.shutter(ctx, p, scene.a.caption); }, out);
     drawStrip(ctx, game.b, 'b', scene, game, time, out && function () { TM.ui.reloadSweep(ctx, p, lookB(scene)); }, out);
-    TM.draw.rect(ctx, 0, C.STRIP_H, C.W, C.DIV, '#000');
     var dark = game.phase === 'scene' ? 1 - game.phaseT / TM.ui.SCENE_FADE : 0;
     if (dark > 1e-6) TM.ui.fade(ctx, dark);
+    // B's ticker on the divider, over the fade: the news runs through the
+    // cuts between scenes, in the look of the scene on screen
+    TM.ui.ticker(ctx, TM.text.ticker, env.time, lookB(scene));
   }
 
   function drawTitle(ctx, game, env) {
@@ -239,6 +248,7 @@
     backdrop(ctx, first, 'a', env.time);
     backdrop(ctx, first, 'b', env.time);
     TM.ui.title(ctx, env.time);
+    TM.ui.ticker(ctx, TM.text.ticker, env.time, lookB(first));
   }
 
   // A's group photo in the Chinatown set at rest. The four of the hat-stall
@@ -303,7 +313,7 @@
         // B's lamps and glows would fall on the backdrop sheet, so only A
         // keeps its foreground
         if (set && side === 'a') set.front(ctx, senv);
-        TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, (set && set.label) || LOOK[side].label);
+        TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
       });
     });
     TM.draw.rect(ctx, 0, C.STRIP_H, C.W, C.DIV, '#000');

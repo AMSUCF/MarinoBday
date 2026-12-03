@@ -245,6 +245,7 @@
     label: '#2A1E24', caption: '#2A1E24', captionShadow: '#FCEEF2', greet: '#5A3DA6',
     tile: TM.looks.tile('paper'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },
+    dress: true,
     layers: function () {
       return [
         { factor: 0.01, clip: [GX, GY, GW, GH, 0.025], draw: street,
