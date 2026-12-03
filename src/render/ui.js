@@ -440,7 +440,7 @@
     label: label, caption: caption, captionBox: captionBox, overlaps: overlaps,
     bubbleBox: bubbleBox, bubble: bubble, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
     shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage, ticker: ticker,
-    FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER,
+    FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER, TICKER: TICK,
     SWEEP: { seconds: SWEEP_S, band: BAND, barH: BAR_H }
   };
   if (typeof module !== 'undefined') module.exports = TM;

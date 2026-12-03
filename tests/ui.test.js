@@ -139,14 +139,60 @@ test('the reload bar runs from the left edge to its moving end, its button insid
   }
 });
 
-test('the ticker has at least 20 lines, in capitals the pixel font can set inside 7 rows, with no em dash', () => {
+test('the ticker has at least 20 lines, in capitals the pixel font can set inside 7 rows, with no em or en dash', () => {
   const lines = TM.text.ticker;
   assert.ok(lines.length >= 20, lines.length + ' lines');
   for (const line of lines) {
     assert.ok(line.indexOf('—') < 0, 'em dash in "' + line + '"');
+    assert.ok(line.indexOf('–') < 0, 'en dash in "' + line + '"');
     for (const ch of Array.from(line.toUpperCase())) {
       assert.ok(TM.font.has(ch), '"' + ch + '" from "' + line + '" is not in the font');
       assert.ok(TM.font.glyphs[ch].length <= 7, '"' + ch + '" from "' + line + '" hangs below the baseline');
+    }
+  }
+});
+
+test('no ticker line names either memory, so none says which strip is the true one', () => {
+  for (const line of TM.text.ticker) {
+    assert.ok(!/memory\s*[ab]\b/i.test(line), 'names a memory: "' + line + '"');
+  }
+});
+
+test('where the ticker loops, the next copy follows at the usual gap, without overlap', () => {
+  const S = TM.ui.TICKER, K = TM.looks.paper;
+  let total = 0;
+  for (const line of TM.text.ticker) total += TM.font.width(line.toUpperCase(), 1) + S.gap;
+  // just short of one full loop, so the second copy is on screen; a second
+  // earlier the end of the list shows too
+  for (const back of [0.5, 1.5]) {
+    const t = total / S.speed - back, seam = total - Math.floor((t * S.speed) % total);
+    assert.ok(seam > 0 && seam < 60, 'seam on screen at x ' + seam);
+    const { ctx, rects } = recCtx(), hits = new Map(), cols = new Set();
+    TM.ui.ticker(ctx, TM.text.ticker, t, K);
+    for (const r of rects) {
+      if (r.c !== K.sheet) continue;
+      for (let x = r.x; x < r.x + r.w; x++) {
+        for (let y = r.y; y < r.y + r.h; y++) {
+          const k = x + ',' + y;
+          hits.set(k, (hits.get(k) || 0) + 1);
+        }
+        if (x >= 0 && x < C.W) cols.add(x);
+      }
+    }
+    for (const [k, n] of hits) assert.strictEqual(n, 1, 'glyph pixel ' + k + ' drawn ' + n + ' times');
+    assert.ok(cols.has(seam), 'the second copy starts at x ' + seam);
+    // the separator diamond sits in the middle of the gap before the seam
+    assert.ok(rects.some(r => r.c === K.bot && r.x > seam - S.gap && r.x < seam), 'a separator at the seam');
+    // no blank stretch wider than a separator gap plus a glyph's blank side columns
+    const lit = [...cols].sort((p, q) => p - q);
+    for (let i = 1; i < lit.length; i++) {
+      assert.ok(lit[i] - lit[i - 1] - 1 <= S.gap + 6, 'blank from x ' + (lit[i - 1] + 1) + ' to ' + (lit[i] - 1));
+    }
+    if (seam > S.gap + 6) {
+      // the end of the list shows, a normal separator gap before the seam
+      const before = lit.filter(x => x < seam).pop();
+      assert.ok(before !== undefined, 'the end of the list shows before the seam');
+      assert.ok(seam - before - 1 >= S.gap - 6 && seam - before - 1 <= S.gap + 6, 'seam gap ' + (seam - before - 1));
     }
   }
 });

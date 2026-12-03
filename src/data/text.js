@@ -29,7 +29,7 @@
       'NextPage',
       'Each paragraph costs the energy output of a small medieval village',
       'Late-Breaking Works (6 minutes each)',
-      'Creative Drift detected in Memory B',
+      'Creative Drift detected in both memories',
       'Dining services: the Limerick Diet',
       'When the Loop Closes',
       'Em dashes remain banned. Semicolons report feeling watched.',
