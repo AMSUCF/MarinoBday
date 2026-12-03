@@ -114,6 +114,46 @@
   resize();
 
   var gameTime = 0;
+
+  // Debug: with ?scene=N, ?outro=P (0-1) shows that scene's ending P of the
+  // way through; ?finale=SECONDS shows the finale that many seconds in.
+  var outroParam = parseFloat(params.get('outro'));
+  if (!isNaN(outroParam) && game.phase === 'scene') {
+    TM.game.atOutro(game, game.index, outroParam);
+    gameTime = game.phaseT;
+  }
+  var finaleParam = parseFloat(params.get('finale'));
+  if (!isNaN(finaleParam)) {
+    TM.game.atFinale(game, finaleParam);
+    gameTime = game.phaseT;
+  }
+
+  // Speech blips: every third letter of a line as it ticks out, at a pitch
+  // that belongs to the speaker.
+  var spoken = { a: 0, b: 0 }, lastLine = { a: null, b: null };
+  function voice(id) {
+    var h = 0;
+    for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+    return 0.75 + (h % 11) * 0.06;
+  }
+  function blips(side) {
+    var line = game.says ? game.says[side] : null;
+    if (line !== lastLine[side]) { lastLine[side] = line; spoken[side] = 0; }
+    if (!line || game.phase !== 'scene') return;
+    var n = TM.game.letters(line);
+    while (spoken[side] < n) {
+      spoken[side]++;
+      if (spoken[side] % 3 === 1) TM.audio.sfx('blip', { side: side, pitch: voice(line.id) });
+    }
+  }
+  // The finale's camera on A and reload on B, as they happen on screen.
+  function finaleCues(before) {
+    if (game.phase !== 'finale') return;
+    var F = TM.ui.FINALE, now = game.phaseT;
+    if (before < F.shot && now >= F.shot) TM.audio.sfx('shutter', { side: 'a' });
+    if (before < F.sweep && now >= F.sweep) TM.audio.sfx('reload', { side: 'b' });
+  }
+
   var STEP_EVERY = 0.22;
   var stepTimer = { a: 0, b: 0 }, lastX = { a: null, b: null };
   function footsteps(side) {
@@ -138,6 +178,7 @@
   function tick(inp) {
     if (inp.fullscreen) toggleFullscreen();
     if (inp.mute) TM.audio.setMuted(!TM.audio.muted());
+    var before = game.phase === 'finale' ? game.phaseT : -1;
     var events = TM.game.step(game, inp, C.DT);
     TM.audio.onEvents(events);
     for (var e = 0; e < events.length; e++) {
@@ -146,6 +187,9 @@
     }
     footsteps('a');
     footsteps('b');
+    blips('a');
+    blips('b');
+    finaleCues(before);
     gameTime += C.DT;
   }
   function paint() { TM.view.draw(ctx, game, { time: gameTime }); }

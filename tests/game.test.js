@@ -242,6 +242,156 @@ test('finale ignores jump for 4 seconds, then reloads to title with empty crowds
   assert.deepStrictEqual(g.a.crowd, []);
 });
 
+test('scene start makes the first person on each side speak their greet line', () => {
+  const sc = easy(1, 'ann', 'amy');
+  sc.a.people[0].greet = 'Hello from A';
+  sc.b.people[0].greet = 'Hello from B';
+  const g = TM.game.create([sc]);
+  assert.deepStrictEqual(g.says, { a: null, b: null });
+  TM.game.step(g, JUMP, C.DT);
+  assert.deepStrictEqual(g.says.a, { id: 'ann', text: 'Hello from A', t: 0 });
+  assert.deepStrictEqual(g.says.b, { id: 'amy', text: 'Hello from B', t: 0 });
+  frames(g, IDLE, 30);
+  assert.ok(Math.abs(g.says.a.t - 0.5) < 1e-9);
+  // restart greets again
+  TM.game.step(g, RESTART, C.DT);
+  assert.strictEqual(g.says.a.t, 0);
+  // startAt greets too
+  const h = TM.game.create([sc]);
+  TM.game.startAt(h, 0);
+  assert.strictEqual(h.says.b.text, 'Hello from B');
+});
+
+test('delivering makes that person speak their thanks line', () => {
+  const sc = easy(1, 'ann', 'amy');
+  sc.a.people[0].thanks = 'Thank you, A';
+  sc.b = side([[5, 'h'], [20, '1']], ['amy'], 'b1');
+  const g = begin([sc]);
+  let ev = [];
+  for (let i = 0; i < 200 && !types(ev, 'deliver').length; i++) ev = frames(g, { left: false, right: true, jumpPressed: false }, 1);
+  assert.deepStrictEqual(types(ev, 'deliver'), [{ type: 'deliver', side: 'a', id: 'ann' }]);
+  assert.deepStrictEqual(g.says.a, { id: 'ann', text: 'Thank you, A', t: 0 });
+});
+
+test('a line expires after 1.5 + length/30 seconds', () => {
+  const sc = easy(1, 'ann', 'amy');
+  sc.a.people[0].greet = 'x'.repeat(30);   // 1.5 + 1 = 2.5 s
+  sc.b.people[0].greet = 'y'.repeat(60);   // 1.5 + 2 = 3.5 s
+  const g = begin([sc]);
+  assert.strictEqual(TM.game.lineTime('x'.repeat(30)), 2.5);
+  frames(g, IDLE, 2.5 * 60 - 1);
+  assert.ok(g.says.a, 'A still speaking just before 2.5 s');
+  frames(g, IDLE, 1);
+  assert.strictEqual(g.says.a, null);
+  assert.ok(g.says.b);
+  frames(g, IDLE, 60);
+  assert.strictEqual(g.says.b, null);
+});
+
+test('letters tick out at 30 per second and stop at the end of the line', () => {
+  assert.strictEqual(TM.game.letters({ text: 'abcdef', t: 0 }), 0);
+  assert.strictEqual(TM.game.letters({ text: 'abcdef', t: 0.1 }), 3);
+  assert.strictEqual(TM.game.letters({ text: 'abcdef', t: 5 }), 6);
+  assert.strictEqual(TM.game.letters({ text: 'À la', t: 1 }), 4);
+  assert.strictEqual(TM.game.letters(null), 0);
+});
+
+test('a newer line replaces an older one', () => {
+  const sc = easy(1, 'ann', 'amy');
+  sc.a.people[0].greet = 'x'.repeat(90);   // long enough to still be showing at delivery
+  const g = begin([sc]);
+  assert.strictEqual(g.says.a.text.length, 90);
+  let ev = [];
+  for (let i = 0; i < 200 && !types(ev, 'deliver').length; i++) ev = frames(g, { left: false, right: true, jumpPressed: false }, 1);
+  assert.strictEqual(g.says.a.text, 'ty');
+});
+
+test('coming near a quiet person who has not spoken makes them greet, once', () => {
+  const sc = {
+    id: 1,
+    a: side([[4, 'h'], [6, '1'], [20, 'h'], [24, '2']], ['ann', 'bob'], 'a1'),
+    b: side([[4, 'h'], [6, '1'], [20, 'h'], [24, '2']], ['amy', 'ben'], 'b1'),
+    solution: '',
+  };
+  sc.a.people[1].greet = 'I am bob';
+  const g = begin([sc]);
+  assert.strictEqual(g.says.a.id, 'ann');
+  const right = { left: false, right: true, jumpPressed: false };
+  // walk until bob speaks; ann's lines come first and are never cut off by bob
+  let spoke = -1;
+  for (let i = 0; i < 600 && spoke < 0; i++) {
+    const before = g.says.a;
+    frames(g, right, 1);
+    if (g.says.a && g.says.a.id === 'bob') {
+      spoke = i;
+      assert.strictEqual(before, null, 'bob waits until no line is showing');
+      assert.ok(Math.abs(g.b.people[1].x - (g.b.mark.x + 5)) < 70 || Math.abs(g.a.people[1].x - (g.a.mark.x + 5)) < 70);
+    }
+  }
+  assert.ok(spoke >= 0, 'bob greeted');
+  assert.strictEqual(g.says.a.text, 'I am bob');
+  // stand still until the line is gone: bob does not greet again
+  frames(g, IDLE, 5 * 60);
+  assert.strictEqual(g.says.a, null);
+});
+
+test('finale photo lists all 10 people on A (Mark included) and all 10 agents plus Mark on B', () => {
+  const g = begin([easy(1, 'ann', 'amy')]);
+  assert.strictEqual(g.photo, null);
+  finish(g);
+  frames(g, IDLE, Math.round(C.OUTRO * 60));
+  assert.strictEqual(g.phase, 'finale');
+  const castA = Object.keys(TM.cast).filter(id => TM.cast[id].side === 'a');
+  const castB = Object.keys(TM.cast).filter(id => TM.cast[id].side === 'b');
+  assert.strictEqual(castA.length, 10);
+  assert.strictEqual(castB.length, 10);
+  assert.deepStrictEqual(g.photo.a, ['alex', 'mark', 'john', 'hartmut', 'anastasia', 'nick', 'dene', 'deena', 'lyle', 'astrid']);
+  assert.deepStrictEqual(g.photo.a.slice().sort(), castA.slice().sort());
+  assert.strictEqual(g.photo.b.length, 11);
+  assert.strictEqual(g.photo.b[5], 'mark');
+  assert.deepStrictEqual(g.photo.b.filter(id => id !== 'mark').sort(), castB.slice().sort());
+  assert.deepStrictEqual(g.says, { a: null, b: null });
+  // reload clears it
+  frames(g, IDLE, 4 * 60);
+  TM.game.step(g, JUMP, C.DT);
+  assert.strictEqual(g.phase, 'title');
+  assert.strictEqual(g.photo, null);
+});
+
+test('atOutro shows a scene at a given moment of its outro', () => {
+  const scenes = [easy(1, 'p1', 'q1'), easy(2, 'p2', 'q2'), easy(3, 'p3', 'q3')];
+  const g = TM.game.create(scenes);
+  TM.game.atOutro(g, 1, 0.5);
+  assert.strictEqual(g.phase, 'outro');
+  assert.strictEqual(g.index, 1);
+  assert.ok(Math.abs(g.phaseT - C.OUTRO * 0.5) < 1e-9);
+  assert.ok(g.a.done && g.b.done);
+  assert.deepStrictEqual(g.crowdA, ['p1', 'p2']);
+  assert.deepStrictEqual(g.crowdB, ['q1', 'q2']);
+  TM.game.atOutro(g, 0, 7);
+  assert.ok(Math.abs(g.phaseT - C.OUTRO) < 1e-9, 'p is clamped to 1');
+  // stepping on from there behaves like a normal outro
+  frames(g, IDLE, 1);
+  assert.strictEqual(g.phase, 'scene');
+  assert.strictEqual(g.index, 1);
+});
+
+test('atFinale shows the finale that many seconds in', () => {
+  const scenes = [easy(1, 'p1', 'q1'), easy(2, 'p2', 'q2')];
+  const g = TM.game.create(scenes);
+  TM.game.atFinale(g, 5);
+  assert.strictEqual(g.phase, 'finale');
+  assert.strictEqual(g.phaseT, 5);
+  assert.deepStrictEqual(g.crowdA, ['p1', 'p2']);
+  assert.strictEqual(g.photo.a.length, 10);
+  assert.strictEqual(g.index, 1);
+  TM.game.atFinale(g, -3);
+  assert.strictEqual(g.phaseT, 0);
+  // the replay lock still counts from the start of the finale
+  const ev = TM.game.step(g, JUMP, C.DT);
+  assert.deepStrictEqual(ev, []);
+});
+
 test('startAt begins a scene with both crowds filled from earlier scenes in order', () => {
   const scenes = [easy(1, 'p1', 'q1'), easy(2, 'p2', 'q2'), easy(3, 'p3', 'q3')];
   const g = TM.game.create(scenes);

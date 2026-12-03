@@ -1,0 +1,124 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { loadAll, fakeCtx } = require('./helpers');
+const TM = loadAll();
+const C = TM.C;
+
+// A ctx that records every fillRect, for bounds and pixel counts.
+function recCtx() {
+  const rects = [];
+  const ctx = fakeCtx();
+  ctx.globalAlpha = 1;
+  ctx.fillRect = (x, y, w, h) => { rects.push({ x, y, w, h, c: ctx.fillStyle, a: ctx.globalAlpha }); };
+  ctx.fillText = () => { throw new Error('fillText used'); };
+  return { ctx, rects };
+}
+
+test('a bubble near the right edge is clamped inside the strip', () => {
+  const b = TM.ui.bubbleBox('A line long enough to need some room', 630, 100, { maxW: 150 });
+  assert.ok(b.x + b.w <= 636, `right edge ${b.x + b.w}`);
+  assert.ok(b.x >= 4);
+  const l = TM.ui.bubbleBox('A line long enough to need some room', 2, 100, { maxW: 150 });
+  assert.ok(l.x >= 4, `left edge ${l.x}`);
+});
+
+test('a bubble near the top is clamped inside the strip', () => {
+  const b = TM.ui.bubbleBox('Hello there, a line that wraps over two lines at least', 300, 3, { maxW: 150 });
+  assert.ok(b.y >= 4, `top ${b.y}`);
+  assert.ok(b.y + b.h <= C.STRIP_H - 4);
+  const low = TM.ui.bubbleBox('Hi', 300, 400, { maxW: 150 });
+  assert.ok(low.y + low.h <= C.STRIP_H - 4, 'never crosses the divider');
+});
+
+test('long text wraps to maxW', () => {
+  const text = 'Three and a half kilobytes. The printer weighs more.';
+  const b = TM.ui.bubbleBox(text, 320, 120, { maxW: 150 });
+  assert.ok(b.lines.length >= 2);
+  assert.ok(b.w <= 150, `width ${b.w}`);
+  for (const line of b.lines) assert.ok(TM.font.width(line, 1) <= b.w - 8);
+  assert.strictEqual(b.lines.join(' '), text);
+  const one = TM.ui.bubbleBox('Hi', 320, 120, { maxW: 150 });
+  assert.deepStrictEqual(one.lines, ['Hi']);
+});
+
+test('a bubble sits above its speaker, and shifts sideways off Mark', () => {
+  const b = TM.ui.bubbleBox('Nice hat. Very you.', 320, 120, { maxW: 150 });
+  assert.ok(b.y + b.h <= 120, 'above the head');
+  assert.ok(b.x < 320 && b.x + b.w > 320, 'centred over the speaker');
+  assert.ok(b.tx >= b.x && b.tx < b.x + b.w);
+  const avoid = { x: 300, y: b.y - 4, w: 40, h: 60 };
+  const s = TM.ui.bubbleBox('Nice hat. Very you.', 320, 120, { maxW: 150, avoid });
+  const hit = s.x < avoid.x + avoid.w && s.x + s.w > avoid.x && s.y < avoid.y + avoid.h && s.y + s.h > avoid.y;
+  assert.ok(!hit, 'does not cover Mark');
+  assert.strictEqual(s.y, b.y, 'moved sideways, not up or down');
+});
+
+test('a bubble draws only inside its strip, letters ticking out at 30 per second', () => {
+  const count = (t, bot) => {
+    const { ctx, rects } = recCtx();
+    TM.ui.bubble(ctx, 'Prove you are not a human.', 630, 2, { t, bot, maxW: 150 });
+    for (const r of rects) {
+      assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= C.W && r.y + r.h <= C.STRIP_H, JSON.stringify(r));
+    }
+    return rects.length;
+  };
+  for (const bot of [false, true]) {
+    const early = count(0.1, bot), later = count(0.5, bot), all = count(10, bot);
+    assert.ok(early < later && later < all, `${bot}: ${early} ${later} ${all}`);
+  }
+});
+
+test('a bubble wobbles by at most 1 px, and the bot bubble not at all', () => {
+  const tops = new Set(), botTops = new Set();
+  for (let t = 0; t < 3; t += 0.05) {
+    tops.add(TM.ui.bubbleBox('Hello', 320, 120, { maxW: 150, t }).y);
+    botTops.add(TM.ui.bubbleBox('Hello', 320, 120, { maxW: 150, t, bot: true }).y);
+  }
+  assert.ok(tops.size <= 2 && Math.max(...tops) - Math.min(...tops) <= 1, [...tops].join());
+  assert.strictEqual(botTops.size, 1);
+});
+
+test('every ui function draws at p = 0, 0.5 and 1 without throwing', () => {
+  const { ctx } = recCtx();
+  for (const p of [0, 0.5, 1]) {
+    TM.ui.label(ctx, 'MEMORY A', 6, 6, '#fff');
+    TM.ui.caption(ctx, 'John', 320, 40, '#fff', '#000', 0.5);
+    TM.ui.bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: false, maxW: 150 });
+    TM.ui.bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: true, maxW: 150 });
+    TM.ui.gapCard(ctx, p);
+    TM.ui.shutter(ctx, p, 'IMG_20180816_150220.jpg');
+    TM.ui.shutter(ctx, p);
+    TM.ui.reloadSweep(ctx, p);
+    TM.ui.reloadSweep(ctx, p, TM.looks.corp);
+    TM.ui.fade(ctx, p);
+    TM.ui.title(ctx, p * 10);
+    TM.ui.finale(ctx, p * 10);
+  }
+});
+
+test('the scene-end overlays stay in their strip and end dark', () => {
+  for (const fn of [(ctx, p) => TM.ui.shutter(ctx, p, 'IMG.jpg'), (ctx, p) => TM.ui.reloadSweep(ctx, p)]) {
+    for (const p of [0.3, 0.6, 0.8]) {
+      const mid = recCtx();
+      fn(mid.ctx, p);
+      for (const r of mid.rects) assert.ok(r.y >= 0 && r.y + r.h <= C.STRIP_H, JSON.stringify(r));
+    }
+    const end = recCtx();
+    fn(end.ctx, 1);
+    const last = end.rects[end.rects.length - 1];
+    assert.deepStrictEqual([last.x, last.y, last.w, last.h], [0, 0, C.W, C.STRIP_H]);
+    assert.strictEqual(last.a, 1, 'fully dark at the end');
+  }
+  // the shutter starts with a white flash over the whole strip
+  const s = recCtx();
+  TM.ui.shutter(s.ctx, 0.01, 'IMG.jpg');
+  assert.ok(s.rects.some(r => r.w === C.W && r.h === C.STRIP_H && /^#f/i.test(r.c) && r.a > 0.5));
+});
+
+test('scene captions are phone-style filenames on side A', () => {
+  for (const s of TM.scenes) {
+    if (s.a.caption === undefined) continue;   // a scene still being written
+    assert.match(s.a.caption, /^(MV)?IMG_2018\d{4}_\d{6}(_\d+)?\.jpg$/, `scene ${s.id}`);
+  }
+  assert.match(TM.text.finaleCaption, /^IMG_2018\d{4}_\d{6}\.jpg$/);
+});

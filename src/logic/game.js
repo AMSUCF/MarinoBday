@@ -2,12 +2,41 @@
   var C = TM.C;
   var EPS = 1e-9;
   var FINALE_LOCK = 4;
+  var LETTERS_PER_S = 30;
+  var NEAR = 70;   // how close Mark comes before a quiet person greets him
+
+  // The group photos at the finale. A: the four of the hat-stall photo in its
+  // order, then everyone else. B: Mark in the middle of the ten agents.
+  var PHOTO_A = ['alex', 'mark', 'john', 'hartmut', 'anastasia', 'nick', 'dene', 'deena', 'lyle', 'astrid'];
+  var PHOTO_B = ['captcha', 'roomba', 'reviewer', 'eliza', 'parry', 'mark',
+    'keroppi', 'autocomplete', 'spellchecker', 'underacadomatic', 'unit42'];
 
   function create(scenes) {
     return {
       scenes: scenes, phase: 'title', index: 0, a: null, b: null,
-      t: 0, phaseT: 0, assist: false, crowdA: [], crowdB: []
+      t: 0, phaseT: 0, assist: false, crowdA: [], crowdB: [],
+      says: { a: null, b: null }, greeted: { a: {}, b: {} }, photo: null
     };
+  }
+
+  // How long a line stays up, and how many of its letters show after t seconds.
+  function lineTime(text) { return 1.5 + Array.from(text).length / LETTERS_PER_S; }
+  function letters(line) {
+    if (!line) return 0;
+    return Math.min(Array.from(line.text).length, Math.floor(line.t * LETTERS_PER_S + EPS));
+  }
+
+  function personDef(game, side, id) {
+    var list = game.scenes[game.index][side].people;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+  // A newer line replaces an older one.
+  function say(game, side, id, key) {
+    var def = personDef(game, side, id);
+    if (!def || !def[key]) return;
+    game.says[side] = { id: id, text: def[key], t: 0 };
+    if (key === 'greet') game.greeted[side][id] = true;
   }
 
   function startScene(game, index, events) {
@@ -18,6 +47,12 @@
     game.phase = 'scene';
     game.phaseT = 0;
     game.assist = false;
+    game.says = { a: null, b: null };
+    game.greeted = { a: {}, b: {} };
+    ['a', 'b'].forEach(function (side) {
+      var first = scene[side].people[0];
+      if (first) say(game, side, first.id, 'greet');
+    });
     if (events) events.push({ type: 'sceneStart', index: index });
   }
 
@@ -29,12 +64,46 @@
     events.push({ type: 'sceneEnd', index: game.index });
   }
 
+  function enterFinale(game) {
+    game.phase = 'finale';
+    game.phaseT = 0;
+    game.says = { a: null, b: null };
+    game.photo = { a: PHOTO_A.slice(), b: PHOTO_B.slice() };
+  }
+
   function finishAll(strip) {
     strip.people.forEach(function (p) {
       if (!p.done) { p.done = true; strip.crowd.push(p.id); }
     });
     strip.carrying = false;
     strip.done = true;
+  }
+
+  // Lines age; deliveries bring thanks; a person who has not spoken yet
+  // greets Mark when he comes near and nobody on that side is talking.
+  function updateSays(game, events, dt) {
+    var side, line, i;
+    for (side in game.says) {
+      line = game.says[side];
+      if (line) {
+        line.t += dt;
+        if (line.t >= lineTime(line.text) - EPS) game.says[side] = null;
+      }
+    }
+    for (i = 0; i < events.length; i++) {
+      if (events[i].type === 'deliver') say(game, events[i].side, events[i].id, 'thanks');
+    }
+    ['a', 'b'].forEach(function (s) {
+      if (game.says[s]) return;
+      var strip = game[s], mx = strip.mark.x + strip.mark.w / 2;
+      for (var j = 0; j < strip.people.length; j++) {
+        var p = strip.people[j];
+        if (!p.done && !game.greeted[s][p.id] && Math.abs(p.x - mx) < NEAR) {
+          say(game, s, p.id, 'greet');
+          return;
+        }
+      }
+    });
   }
 
   function step(game, input, dt) {
@@ -65,6 +134,7 @@
       var ea = TM.strip.step(game.a, input, dt, game.assist);
       var eb = TM.strip.step(game.b, input, dt, game.assist);
       events = ea.concat(eb, events);
+      updateSays(game, events, dt);
       if (game.a.done && game.b.done) endScene(game, events);
       return events;
     }
@@ -75,8 +145,7 @@
         if (game.index + 1 < game.scenes.length) {
           startScene(game, game.index + 1, events);
         } else {
-          game.phase = 'finale';
-          game.phaseT = 0;
+          enterFinale(game);
           events.push({ type: 'finale' });
         }
       }
@@ -92,6 +161,8 @@
         game.a = null; game.b = null;
         game.assist = false;
         game.crowdA = []; game.crowdB = [];
+        game.says = { a: null, b: null };
+        game.photo = null;
         events.push({ type: 'reload' });
       }
       return events;
@@ -110,6 +181,29 @@
     startScene(game, sceneIndex);
   }
 
-  TM.game = { create: create, step: step, startAt: startAt };
+  function clamp01(p) { return Math.max(0, Math.min(1, +p || 0)); }
+
+  // Debug views: scene sceneIndex finished and p (0-1) of the way through its
+  // outro; or the finale `seconds` in, with every scene done.
+  function atOutro(game, sceneIndex, p) {
+    startAt(game, sceneIndex);
+    finishAll(game.a);
+    finishAll(game.b);
+    endScene(game, []);
+    game.phaseT = C.OUTRO * clamp01(p);
+  }
+  function atFinale(game, seconds) {
+    startAt(game, game.scenes.length - 1);
+    finishAll(game.a);
+    finishAll(game.b);
+    endScene(game, []);
+    enterFinale(game);
+    game.phaseT = Math.max(0, +seconds || 0);
+  }
+
+  TM.game = {
+    create: create, step: step, startAt: startAt, atOutro: atOutro, atFinale: atFinale,
+    lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK
+  };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

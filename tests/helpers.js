@@ -41,6 +41,7 @@ const SRC_FILES = [
   'src/render/sets/b5.js',
   'src/render/sets/b6.js',
   'src/render/sets/b7.js',
+  'src/render/ui.js',
   'src/render/view.js',
   'src/audio/synth.js',
   'src/audio/sfx.js',
