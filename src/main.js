@@ -84,8 +84,10 @@
 
   function toggleFullscreen() {
     var el = canvas.parentElement;
-    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
-    else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
+    var p = null;
+    if (document.fullscreenElement) p = document.exitFullscreen();
+    else if (el.requestFullscreen) p = el.requestFullscreen();
+    if (p && p.catch) p.catch(function () {});
   }
 
   // Browsers only start audio after a key press, so it is created on the first one.
@@ -112,10 +114,13 @@
 
   var gameTime = 0;
   var STEP_EVERY = 0.22;
-  var stepTimer = { a: 0, b: 0 };
+  var stepTimer = { a: 0, b: 0 }, lastX = { a: null, b: null };
   function footsteps(side) {
     var strip = game[side];
-    var moving = game.phase === 'scene' && strip && strip.freeze <= 0 && strip.mark.onGround && strip.mark.vx !== 0;
+    if (game.phase !== 'scene' || !strip) { lastX[side] = null; stepTimer[side] = 0; return; }
+    var m = strip.mark;
+    var moving = TM.audio.shouldStep(lastX[side], m.x, m.onGround, strip.freeze > 0);
+    lastX[side] = m.x;
     if (!moving) { stepTimer[side] = 0; return; }
     stepTimer[side] -= C.DT;
     if (stepTimer[side] <= 0) {

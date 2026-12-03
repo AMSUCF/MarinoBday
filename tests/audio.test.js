@@ -145,3 +145,82 @@ test('onEvents maps every game event, and ignores unknown ones', () => {
   assert.deepStrictEqual(played, ['jump:a', 'land:b', 'bounce:a', 'hatOn:a', 'recruit:b', 'gap:b',
     'shutter', 'reload', 'assist', 'applause']);
 });
+
+test('a suspended context schedules nothing, and running again brings sound back', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  A.init(stub.Cls);
+  for (const state of ['suspended', 'interrupted', 'closed']) {
+    stub.ctx.state = state;
+    A.sfx('jump', { side: 'a' });
+    A.tone({ type: 'sine', freq: 300, dur: 0.1, gain: 0.1 });
+    A.noise({ dur: 0.1, gain: 0.1 });
+    assert.strictEqual(stub.sources().length, 0, state);
+  }
+  stub.ctx.state = 'running';
+  A.sfx('jump', { side: 'a' });
+  assert.ok(stub.sources().length >= 1);
+});
+
+test('a context with no state property counts as running', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  A.init(stub.Cls);
+  delete stub.ctx.state;
+  A.sfx('jump', { side: 'a' });
+  assert.ok(stub.sources().length >= 1);
+});
+
+test('without createStereoPanner effects still play, unpanned', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  delete stub.ctx.createStereoPanner;
+  assert.strictEqual(A.init(stub.Cls), true);
+  assert.doesNotThrow(() => A.sfx('jump', { side: 'a' }));
+  assert.ok(stub.sources().length >= 1);
+});
+
+test('without createDynamicsCompressor init still succeeds and master goes to the destination', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  delete stub.ctx.createDynamicsCompressor;
+  assert.strictEqual(A.init(stub.Cls), true);
+  const master = stub.nodes.find(n => n.kind === 'gain');
+  assert.ok(master.connections.includes(stub.ctx.destination));
+  A.sfx('land', { side: 'b' });
+  assert.ok(stub.sources().length >= 1);
+});
+
+test('init failing partway closes the context it made and stays silent', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  let closed = 0;
+  stub.ctx.close = () => { closed++; return Promise.resolve(); };
+  stub.ctx.createBuffer = () => { throw new Error('no buffers'); };
+  assert.strictEqual(A.init(stub.Cls), false);
+  assert.strictEqual(closed, 1);
+  A.sfx('jump', { side: 'a' });
+  assert.strictEqual(stub.sources().length, 0);
+});
+
+test('a voice works when the oscillator has no detune param', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  const orig = stub.ctx.createOscillator;
+  stub.ctx.createOscillator = () => { const o = orig(); delete o.detune; return o; };
+  A.init(stub.Cls);
+  A.tone({ type: 'sine', freq: 300, dur: 0.1, gain: 0.1, detune: 10 });
+  assert.strictEqual(stub.sources().length, 1);
+  assert.strictEqual(stub.sources()[0].started.length, 1);
+});
+
+test('shouldStep follows real movement on the ground, not input', () => {
+  const A = loadAll().audio;
+  assert.strictEqual(A.shouldStep(10, 11.5, true, false), true);
+  assert.strictEqual(A.shouldStep(10, 10, true, false), false, 'pushing against a wall');
+  assert.strictEqual(A.shouldStep(10, 10.1, true, false), false);
+  assert.strictEqual(A.shouldStep(10, 11.5, false, false), false, 'in the air');
+  assert.strictEqual(A.shouldStep(10, 11.5, true, true), false, 'frozen after a fall');
+  assert.strictEqual(A.shouldStep(null, 11.5, true, false), false, 'no previous position');
+  assert.strictEqual(A.shouldStep(10, 200, true, false), false, 'a respawn is not a step');
+});

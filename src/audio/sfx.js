@@ -105,7 +105,16 @@
     }
   }
 
+  // Footsteps follow actual movement, not input: Mark pushing against a wall keeps
+  // a non-zero vx but does not move. Large jumps (a respawn) are not steps.
+  function shouldStep(prevX, x, onGround, frozen) {
+    if (prevX === null || prevX === undefined || !onGround || frozen) return false;
+    var d = Math.abs(x - prevX);
+    return d > 0.2 && d < 6;
+  }
+
   A.SFX = Object.keys(FX);
+  A.shouldStep = shouldStep;
   A.sfx = sfx;
   A.onEvents = onEvents;
   if (typeof module !== 'undefined') module.exports = TM;

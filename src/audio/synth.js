@@ -9,13 +9,20 @@
   function init(Cls) {
     ctx = null; master = null; bus = null; noiseBuf = null;
     if (!Cls) return false;
+    var made = null;
     try {
       var c = new Cls();
+      made = c;
       var m = c.createGain();
       m.gain.value = muted ? 0 : MASTER_GAIN;
-      var comp = c.createDynamicsCompressor();
-      m.connect(comp);
-      comp.connect(c.destination);
+      // Without a compressor the master gain alone keeps levels modest.
+      if (c.createDynamicsCompressor) {
+        var comp = c.createDynamicsCompressor();
+        m.connect(comp);
+        comp.connect(c.destination);
+      } else {
+        m.connect(c.destination);
+      }
       var len = Math.max(1, Math.floor(c.sampleRate));
       var buf = c.createBuffer(1, len, c.sampleRate);
       var data = buf.getChannelData(0);
@@ -24,6 +31,7 @@
       return true;
     } catch (e) {
       ctx = null; master = null; bus = null; noiseBuf = null;
+      try { if (made && made.close) { var cp = made.close(); if (cp && cp.catch) cp.catch(function () {}); } } catch (e2) { /* ignore */ }
       return false;
     }
   }
@@ -31,7 +39,7 @@
   function resume() {
     if (!ctx) return;
     try {
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
         var p = ctx.resume();
         if (p && p.catch) p.catch(function () {});
       }
@@ -44,7 +52,12 @@
   }
   function isMuted() { return muted; }
   function now() { return ctx ? ctx.currentTime : 0; }
-  function live() { return !!ctx && !muted; }
+  // A suspended context has a frozen clock: voices scheduled now would pile up
+  // and all play at once on resume, so nothing is scheduled until it runs. An
+  // undefined state (the test stub, very old engines) counts as running.
+  function live() {
+    return !!ctx && !muted && ctx.state !== 'suspended' && ctx.state !== 'interrupted' && ctx.state !== 'closed';
+  }
 
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
@@ -82,7 +95,7 @@
       var f0 = Math.max(20, o.freq || 440);
       osc.frequency.setValueAtTime(f0, t);
       if (o.freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.freqEnd), t + dur);
-      if (o.detune) osc.detune.value = o.detune;
+      if (o.detune && osc.detune) osc.detune.value = o.detune;
       osc.connect(env.input);
       osc.start(t);
       osc.stop(env.end + 0.02);
