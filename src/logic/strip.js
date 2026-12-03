@@ -14,7 +14,8 @@
       side: side, level: level, mark: mark, carrying: false,
       pickups: level.pickups.map(function (p) { return { x: p.x, y: p.y, taken: false }; }),
       people: people, crowd: (crowd || []).slice(),
-      trail: [], lastSafe: { x: level.start.x, y: level.start.y },
+      trail: [{ x: mark.x + mark.w / 2, y: mark.y + mark.h, facing: mark.facing }],
+      lastSafe: { x: level.start.x, y: level.start.y },
       freeze: 0, done: false
     };
   }

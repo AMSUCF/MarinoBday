@@ -158,3 +158,11 @@ test('done is emitted exactly once', () => {
   assert.strictEqual(types(ev.concat(more), 'done').length, 1);
   assert.strictEqual(types(more, 'done').length, 0);
 });
+
+test('followerPos works straight after create, before any step', () => {
+  const s = mk([], [], null, ['mary', 'john']);
+  const f = TM.strip.followerPos(s, 1);
+  assert.strictEqual(f.x, s.level.start.x);
+  assert.strictEqual(f.y, s.level.start.y);
+  assert.strictEqual(f.facing, 1);
+});
