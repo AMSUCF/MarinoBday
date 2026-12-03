@@ -205,13 +205,35 @@
     return;
   }
 
+  // Debug: ?demo=1 plays every scene's recorded solution by itself through the
+  // same tick() as keyboard input and stops at the finale; &speed=N runs N
+  // steps per animation frame. It logs its progress to the console.
+  var demo = params.has('demo') ? TM.script.demo() : null;
+  var demoSpeed = Math.max(1, parseInt(params.get('speed'), 10) || 1);
+  var demoPhase = null, demoWall0 = null;
+  if (demo) {
+    audioStarted = true;
+    TM.audio.init(window.AudioContext || window.webkitAudioContext);
+    TM.audio.music(tuneFor());
+  }
+  function demoLog() {
+    var tag = game.phase + (game.phase === 'scene' ? ' ' + game.scenes[game.index].id : '');
+    if (tag === demoPhase) return;
+    demoPhase = tag;
+    if (demoWall0 === null) demoWall0 = Date.now();
+    console.log('demo: ' + tag + ' game ' + gameTime.toFixed(2) + ' s wall ' + ((Date.now() - demoWall0) / 1000).toFixed(2) + ' s');
+  }
+
   var acc = 0, last = null;
   function frame(now) {
     if (last === null) last = now;
-    var r = TM.loop.advance(acc, (now - last) / 1000);
+    var r = demo && demoSpeed > 1 ? { steps: demoSpeed, acc: 0 } : TM.loop.advance(acc, (now - last) / 1000);
     last = now;
     acc = r.acc;
-    for (var i = 0; i < r.steps; i++) tick(TM.input.sample(input));
+    for (var i = 0; i < r.steps; i++) {
+      tick(demo ? TM.script.next(demo, game) : TM.input.sample(input));
+      if (demo) demoLog();
+    }
     TM.audio.tick();
     paint();
     window.requestAnimationFrame(frame);

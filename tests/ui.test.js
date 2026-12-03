@@ -152,7 +152,7 @@ test('the ticker has at least 20 lines, in capitals the pixel font can set insid
   }
 });
 
-test('no ticker line names either memory, so none says which strip is the true one', () => {
+test('no ticker line names either memory', () => {
   for (const line of TM.text.ticker) {
     assert.ok(!/memory\s*[ab]\b/i.test(line), 'names a memory: "' + line + '"');
   }
