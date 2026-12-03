@@ -5,6 +5,8 @@ const path = require('path');
 const SRC_FILES = [
   'src/const.js',
   'src/logic/scale.js',
+  'src/logic/level.js',
+  'src/logic/physics.js',
 ];
 
 function loadAll() {
