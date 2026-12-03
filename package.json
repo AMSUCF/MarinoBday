@@ -1,0 +1,7 @@
+{
+  "name": "two-memories",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Split-screen platformer, plain HTML and JS",
+  "scripts": { "test": "node --test tests/*.test.js" }
+}
