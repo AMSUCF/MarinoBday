@@ -97,6 +97,18 @@ test('the ticker runs on the divider in B\'s look during the title and scenes, o
   assert.strictEqual(spy('ticker', () => TM.view.draw(fakeCtx(), g, { time: 5 })).length, 0, 'finale');
 });
 
+test('the title draws its menu with and without env.menu, passing the env and the game on', () => {
+  const g = TM.game.create(TM.scenes);
+  g.menu.index = 2;
+  for (const env of [{ time: 1 }, { time: 1, menu: { sound: false, fullscreen: true } }]) {
+    const calls = spy('title', () => TM.view.draw(fakeCtx(), g, env));
+    assert.strictEqual(calls.length, 1);
+    assert.strictEqual(calls[0][1], 1);
+    assert.strictEqual(calls[0][2], env);
+    assert.strictEqual(calls[0][3], g);
+  }
+});
+
 test('the gap card shows only on the strip that fell', () => {
   const g = TM.game.create(TM.scenes);
   TM.game.startAt(g, 1);

@@ -9,7 +9,32 @@
     birthday: 'HAPPY BIRTHDAY, MARK',
     replay: 'Is a "Long Playthrough" Still a Replay?',
     pressSpace: 'press space',
-    controls: 'arrows or A/D to move · space to jump',
+    // The title menu (src/render/ui.js draws it): the three items, the hint
+    // under them, the legends on the drawn key caps (the arrow keys carry
+    // drawn arrows instead), what each line of keys does, and how it works.
+    menu: {
+      start: 'Start',
+      soundOn: 'Sound: on',
+      soundOff: 'Sound: off',
+      fullOn: 'Full screen: on',
+      fullOff: 'Full screen: off',
+      hint: { move: 'move the selection', choose: 'choose' },
+      or: 'or',
+      plus: '+',
+      keys: {
+        a: 'A', d: 'D', w: 'W', f: 'F', m: 'M', n: 'N', r: 'R',
+        space: 'Space', shift: 'Shift', enter: 'Enter'
+      },
+      does: {
+        move: 'move', jump: 'jump', fullscreen: 'full screen', mute: 'mute',
+        skip: 'skip a scene', restart: 'restart a scene'
+      },
+      how: [
+        'One keyboard moves Mark in both memories at once.',
+        'In each scene, pick something up and bring it to whoever is waiting.',
+        'You cannot lose. Fall in a gap and you pop back. Help arrives if a scene runs long.'
+      ]
+    },
     // The scene endings and the finale: the word on B's reload button (its
     // arrow is drawn by TM.ui.reloadIcon) and the filename under A's group photo.
     reload: 'Reload',

@@ -103,6 +103,8 @@
         case 'sceneEnd': A.sfx('shutter'); A.sfx('reload'); break;
         case 'assist': A.sfx('assist'); break;
         case 'finale': A.sfx('applause'); break;
+        case 'menuMove': A.sfx('blip'); break;
+        case 'menuToggle': A.sfx('hat'); break;
       }
     }
   }

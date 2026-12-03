@@ -67,7 +67,8 @@
 
   var game = TM.game.create(TM.scenes);
   var input = TM.input.create();
-  var NO_INPUT = { left: false, right: false, jumpPressed: false, skip: false, restart: false, mute: false, fullscreen: false };
+  var NO_INPUT = { left: false, right: false, jumpPressed: false, up: false, down: false, confirm: false,
+    skip: false, restart: false, mute: false, fullscreen: false };
 
   // Debug: ?scene=N starts in the scene whose id is N (the Nth scene once all
   // seven exist) with the crowds of every earlier scene.
@@ -101,7 +102,12 @@
     TM.audio.resume();
   }
   // F and M act here, in the key handler: full screen needs a user gesture in
-  // stricter browsers, and a held key must not toggle twice.
+  // stricter browsers, and a held key must not toggle twice. So does the
+  // title menu's Full screen: when the step that takes this press will
+  // choose it (TM.game.menuChoice, one step ahead), full screen toggles here
+  // and only here; the menuToggle event that step emits only plays a sound.
+  // A second confirm key in the same frame is one press to the game, so it
+  // does not toggle again.
   window.addEventListener('keydown', function (ev) {
     if (TM.input.isModified(ev)) return;   // Ctrl+R and friends belong to the browser
     if (TM.input.handles(ev.code)) ev.preventDefault();
@@ -109,6 +115,7 @@
     if (!ev.repeat && !input.held[ev.code]) {
       if (ev.code === 'KeyF') toggleFullscreen();
       else if (ev.code === 'KeyM') TM.audio.setMuted(!TM.audio.muted());
+      else if (TM.input.isConfirm(ev.code) && !input.confirm && TM.game.menuChoice(game, C.DT) === 'fullscreen') toggleFullscreen();
     }
     TM.input.keydown(input, ev.code, ev.shiftKey);
   });
@@ -201,9 +208,17 @@
     if (game.phase === 'finale') return 'finale';
     return 's' + game.scenes[game.index].id;
   }
+  // The title menu's Sound item. It switches before the events play, so
+  // turning sound on is heard and turning it off is silent.
+  function menuToggles(events) {
+    for (var e = 0; e < events.length; e++) {
+      if (events[e].type === 'menuToggle' && events[e].item === 'sound') TM.audio.setMuted(!TM.audio.muted());
+    }
+  }
   function tick(inp) {
     var before = game.phase === 'finale' ? game.phaseT : -1;
     var events = TM.game.step(game, inp, C.DT);
+    menuToggles(events);
     TM.audio.onEvents(events);
     for (var e = 0; e < events.length; e++) {
       var type = events[e].type;
@@ -218,8 +233,23 @@
     gameTime += C.DT;
   }
   // Debug: ?bleed=all shows every crossing between the strips in any scene.
-  var viewEnv = { time: 0, bleed: params.get('bleed') };
-  function paint() { viewEnv.time = gameTime; TM.view.draw(ctx, game, viewEnv); }
+  // ?menu=I,S,F (with ?still for shots) selects title item I (0-2), turns
+  // sound on (1) or off (0) and shows the Full screen label on (1) or off
+  // (0) without entering full screen.
+  var menuFix = TM.game.menuParam(params.get('menu'));
+  if (menuFix) {
+    game.menu.index = menuFix.index;
+    TM.audio.setMuted(!menuFix.sound);
+  }
+  // The menu's labels follow the sound and full screen as they are, however
+  // they were switched (the menu, M, F, or Esc leaving full screen).
+  var viewEnv = { time: 0, bleed: params.get('bleed'), menu: { sound: true, fullscreen: false } };
+  function paint() {
+    viewEnv.time = gameTime;
+    viewEnv.menu.sound = !TM.audio.muted();
+    viewEnv.menu.fullscreen = menuFix ? menuFix.fullscreen : !!document.fullscreenElement;
+    TM.view.draw(ctx, game, viewEnv);
+  }
 
   // Debug: ?still=SECONDS advances with no input, draws one frame and stops.
   var still = parseFloat(params.get('still'));

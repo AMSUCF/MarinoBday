@@ -257,3 +257,161 @@ test('the reload icon is a 9 px ring with a gap and an arrowhead, in one colour'
   assert.ok(!lit.has('8,3') && !lit.has('7,3'));
   assert.ok(lit.size >= 24 && lit.size <= 40, `${lit.size} pixels`);
 });
+
+// ---- the title menu ---------------------------------------------------------
+
+const BAND = { y0: C.STRIP_H, y1: C.STRIP_H + C.DIV };   // the ticker's divider band
+const inScreen = b => b.x >= 0 && b.y >= 0 && b.x + b.w <= C.W && b.y + b.h <= C.H;
+const onBand = b => b.y < BAND.y1 && b.y + b.h > BAND.y0;
+const hit = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y;
+
+test('menuLayout lists Start, Sound and Full screen in order, the chosen one selected, apart and on screen', () => {
+  for (const index of [0, 1, 2]) {
+    const L = TM.ui.menuLayout({ menu: { sound: true, fullscreen: false } }, { menu: { index } });
+    assert.strictEqual(L.items.length, 3);
+    assert.deepStrictEqual(L.items.map(it => it.label), [TM.text.menu.start, TM.text.menu.soundOn, TM.text.menu.fullOff]);
+    assert.deepStrictEqual(L.items.map(it => it.selected), [0, 1, 2].map(i => i === index));
+    for (let i = 0; i < 3; i++) {
+      const it = L.items[i];
+      assert.ok(inScreen(it), JSON.stringify(it));
+      assert.ok(it.w >= TM.font.width(it.label, 2) && it.h >= 14, 'items are set at scale 2');
+      if (i > 0) assert.ok(it.y > L.items[i - 1].y, 'top to bottom');
+      for (let j = 0; j < i; j++) assert.ok(!hit(it, L.items[j]), 'items ' + j + ' and ' + i + ' overlap');
+    }
+    // the hat sits just left of the selected item, on its line
+    const sel = L.items[index];
+    assert.ok(L.hat.x < sel.x && L.hat.x > sel.x - 40, 'hat beside the item');
+    assert.ok(L.hat.y >= sel.y && L.hat.y <= sel.y + sel.h + 2, 'hat on the item\'s line');
+  }
+});
+
+test('the Sound and Full screen labels follow env.menu, and default to sound on, full screen off', () => {
+  const M = TM.text.menu, labels = menu => TM.ui.menuLayout({ menu }, { menu: { index: 0 } }).items.map(it => it.label);
+  assert.deepStrictEqual(labels({ sound: true, fullscreen: true }), [M.start, 'Sound: on', 'Full screen: on']);
+  assert.deepStrictEqual(labels({ sound: false, fullscreen: false }), [M.start, 'Sound: off', 'Full screen: off']);
+  assert.deepStrictEqual(TM.ui.menuLayout({}, null).items.map(it => it.label), [M.start, 'Sound: on', 'Full screen: off']);
+  assert.deepStrictEqual(TM.ui.menuLayout(undefined, undefined).items.map(it => it.selected), [true, false, false]);
+});
+
+test('everything on the title screen stays on screen and off the ticker band', () => {
+  const L = TM.ui.menuLayout({ menu: { sound: false, fullscreen: true } }, { menu: { index: 2 } });
+  const all = [L.title, L.hatBox].concat(L.items, L.panels, L.pieces);
+  assert.ok(L.pieces.length > 20, 'keys and lines laid out');
+  for (const b of all) {
+    assert.ok(inScreen(b), 'off screen: ' + JSON.stringify(b));
+    assert.ok(!onBand(b), 'on the ticker band: ' + JSON.stringify(b));
+  }
+  // the menu is in strip A, the controls and the three lines in strip B
+  for (const it of L.items) assert.ok(it.y + it.h <= BAND.y0);
+  for (const p of L.pieces.filter(p => p.group === 'controls' || p.group === 'how')) assert.ok(p.y >= BAND.y1, JSON.stringify(p));
+  // no two pieces overlap
+  for (let i = 0; i < L.pieces.length; i++) {
+    for (let j = 0; j < i; j++) assert.ok(!hit(L.pieces[i], L.pieces[j]), JSON.stringify([L.pieces[j], L.pieces[i]]));
+  }
+});
+
+test('the control overview shows the four lines of keys as drawn key caps, each with its meaning', () => {
+  const L = TM.ui.menuLayout({}, null), M = TM.text.menu;
+  const rows = [0, 1, 2, 3].map(r => L.pieces.filter(p => p.group === 'controls' && p.row === r));
+  const keys = r => rows[r].filter(p => p.kind === 'key').map(p => p.icon || p.label);
+  const words = r => rows[r].filter(p => p.kind === 'text').map(p => p.text);
+  assert.deepStrictEqual(keys(0), ['left', 'right', M.keys.a, M.keys.d]);
+  assert.deepStrictEqual(keys(1), [M.keys.space, 'up', M.keys.w]);
+  assert.deepStrictEqual(keys(2), [M.keys.f, M.keys.m]);
+  assert.deepStrictEqual(keys(3), [M.keys.shift, M.keys.n, M.keys.shift, M.keys.r]);
+  assert.ok(words(0).includes(M.does.move));
+  assert.ok(words(1).includes(M.does.jump));
+  assert.ok(words(2).includes(M.does.fullscreen) && words(2).includes(M.does.mute));
+  assert.ok(words(3).includes(M.does.skip) && words(3).includes(M.does.restart));
+  assert.strictEqual(words(3).filter(w => w === M.plus).length, 2, 'Shift + N and Shift + R');
+  // the meaning sits beside its keys on the same line
+  for (const r of rows) {
+    const ys = new Set(r.filter(p => p.kind === 'key').map(p => p.y));
+    assert.strictEqual(ys.size, 1, 'one line of keys');
+  }
+  const how = L.pieces.filter(p => p.group === 'how').map(p => p.text);
+  assert.deepStrictEqual(how, M.how);
+  const hint = L.pieces.filter(p => p.group === 'hint');
+  assert.ok(hint.some(p => p.kind === 'key' && p.label === M.keys.space), 'the menu says what Space does');
+});
+
+test('key caps: Space is wide, Shift medium, a letter small; each has a light face, a darker lower edge and a highlight', () => {
+  const M = TM.text.menu, w = l => TM.ui.keycapWidth(l);
+  assert.ok(w(M.keys.space) > w(M.keys.shift) && w(M.keys.shift) > w(M.keys.n), [w(M.keys.space), w(M.keys.shift), w(M.keys.n)].join());
+  for (const label of [M.keys.n, M.keys.space, { icon: 'left' }, { icon: 'up' }]) {
+    const { ctx, rects } = recCtx();
+    const width = TM.ui.keycap(ctx, 100, 200, label);
+    assert.strictEqual(width, TM.ui.keycapWidth(label));
+    const K = TM.ui.KEYCAP;
+    for (const r of rects) {
+      assert.ok(r.x >= 100 && r.x + r.w <= 100 + width && r.y >= 200 && r.y + r.h <= 200 + K.h, JSON.stringify(r));
+    }
+    assert.ok(rects.some(r => r.c === K.face), 'face');
+    assert.ok(rects.some(r => r.c === K.edge && r.y >= 200 + K.h - K.edgeH), 'lower edge');
+    assert.ok(rects.some(r => r.c === K.hi && r.h === 1), '1 px highlight');
+    assert.ok(rects.filter(r => r.c === K.ink).length >= 4, 'a legend or an icon');
+  }
+});
+
+test('the arrow icons point their way', () => {
+  const ink = icon => {
+    const { ctx, rects } = recCtx(), K = TM.ui.KEYCAP;
+    TM.ui.keycap(ctx, 0, 0, { icon });
+    const px = [];
+    for (const r of rects.filter(r => r.c === K.ink)) for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) px.push([x, y]);
+    return px;
+  };
+  // the tip (the single lit pixel at the far end) is on the arrow's side
+  const ext = (px, f) => px.map(f);
+  const L = ink('left'), R = ink('right'), U = ink('up'), D = ink('down');
+  const minX = px => Math.min(...ext(px, p => p[0])), maxX = px => Math.max(...ext(px, p => p[0]));
+  const minY = px => Math.min(...ext(px, p => p[1])), maxY = px => Math.max(...ext(px, p => p[1]));
+  const count = (px, f, v) => px.filter(p => f(p) === v).length;
+  assert.strictEqual(count(L, p => p[0], minX(L)), 1, 'left tip');
+  assert.ok(count(L, p => p[0], maxX(L)) > 1 && count(R, p => p[0], minX(R)) > 1, 'the tail end is broad');
+  assert.ok(count(U, p => p[1], maxY(U)) > 1 && count(D, p => p[1], minY(D)) > 1, 'the tail end is broad');
+  assert.strictEqual(count(R, p => p[0], maxX(R)), 1, 'right tip');
+  assert.strictEqual(count(U, p => p[1], minY(U)), 1, 'up tip');
+  assert.strictEqual(count(D, p => p[1], maxY(D)), 1, 'down tip');
+});
+
+test('every menu string is in the font, with no em dash, neither banned word and neither memory named', () => {
+  const banned = new RegExp('\\b(' + ['fa' + 'ke', 're' + 'al'].join('|') + ')\\b', 'i');
+  const strings = [];
+  const walk = v => { if (typeof v === 'string') strings.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+  walk(TM.text.menu);
+  assert.ok(strings.length >= 20, strings.length + ' strings');
+  for (const s of strings) {
+    for (const ch of Array.from(s)) assert.ok(TM.font.has(ch), '"' + ch + '" from "' + s + '" is not in the font');
+    assert.ok(s.indexOf('—') < 0, 'em dash in "' + s + '"');
+    assert.ok(!banned.test(s), 'banned word in "' + s + '"');
+    assert.ok(!/memory\s*[ab]\b/i.test(s), 'names a memory: "' + s + '"');
+  }
+  const M = TM.text.menu;
+  assert.deepStrictEqual([M.start, M.soundOn, M.soundOff, M.fullOn, M.fullOff],
+    ['Start', 'Sound: on', 'Sound: off', 'Full screen: on', 'Full screen: off']);
+  assert.deepStrictEqual(M.how, [
+    'One keyboard moves Mark in both memories at once.',
+    'In each scene, pick something up and bring it to whoever is waiting.',
+    'You cannot lose. Fall in a gap and you pop back. Help arrives if a scene runs long.'
+  ]);
+});
+
+test('the title draws the same pixels count at every moment: nothing flashes, the hat bobs 1 px', () => {
+  const env = { time: 0, menu: { sound: true, fullscreen: false } }, game = { menu: { index: 1 } };
+  const counts = new Set();
+  for (let t = 0; t < 3; t += 0.1) {
+    const { ctx, rects } = recCtx();
+    TM.ui.title(ctx, t, env, game);
+    counts.add(rects.length);
+  }
+  assert.strictEqual(counts.size, 1, [...counts].join());
+  const bobs = new Set();
+  for (let t = 0; t < 3; t += 0.05) bobs.add(TM.ui.menuBob(t));
+  assert.deepStrictEqual([...bobs].sort(), [0, 1]);
+  // the title draws with or without its env and game
+  const { ctx } = recCtx();
+  TM.ui.title(ctx, 1);
+  TM.ui.title(ctx, 1, {}, {});
+  TM.ui.title(ctx, 1, { menu: { sound: false, fullscreen: true } }, { menu: { index: 2 } });
+});

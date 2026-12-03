@@ -146,6 +146,18 @@ test('onEvents maps every game event, and ignores unknown ones', () => {
     'shutter', 'reload', 'assist', 'applause']);
 });
 
+test('the title menu blips on a move and plays the soft hat sound on a toggle', () => {
+  const A = loadAll().audio;
+  const stub = stubAudio();
+  A.init(stub.Cls);
+  const played = [];
+  const orig = A.sfx;
+  A.sfx = function (name) { played.push(name); };
+  A.onEvents([{ type: 'menuMove', index: 1 }, { type: 'menuToggle', item: 'sound' }, { type: 'menuToggle', item: 'fullscreen' }]);
+  A.sfx = orig;
+  assert.deepStrictEqual(played, ['blip', 'hat', 'hat']);
+});
+
 test('a suspended context schedules nothing, and running again brings sound back', () => {
   const A = loadAll().audio;
   const stub = stubAudio();

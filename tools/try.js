@@ -20,7 +20,7 @@ if (!scene) {
 }
 
 const game = TM.game.create([scene]);
-TM.game.step(game, { left: false, right: false, jumpPressed: true, skip: false, restart: false }, TM.C.DT);
+TM.game.step(game, { left: false, right: false, jumpPressed: true, confirm: true, skip: false, restart: false }, TM.C.DT);
 const finished = { a: null, b: null };
 parseScript(script).forEach((input, i) => {
   if (game.phase !== 'scene') return;

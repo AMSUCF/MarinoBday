@@ -2,9 +2,12 @@
   var C = TM.C;
   var EPS = 1e-9;
   var FINALE_LOCK = 18;   // seconds before the finale takes a jump: the line and the tune play out
-  var TITLE_LOCK = 1.0;   // the title ignores jump this long after a reload, so a double tap cannot start scene 1
+  var TITLE_LOCK = 1.0;   // the title ignores confirm this long after a reload, so a double tap cannot start scene 1
   var LETTERS_PER_S = 30;
   var NEAR = 70;   // how close Mark comes before a quiet person greets him
+  // The title menu, top to bottom. The game only says which was chosen: main
+  // turns sound and full screen on and off.
+  var MENU = ['start', 'sound', 'fullscreen'];
 
   // The group photos at the finale. A: the four of the hat-stall photo in its
   // order, then everyone else. B: Mark in the middle of the ten agents.
@@ -14,7 +17,7 @@
 
   function create(scenes) {
     return {
-      scenes: scenes, phase: 'title', titleLock: 0, index: 0, a: null, b: null,
+      scenes: scenes, phase: 'title', titleLock: 0, menu: { index: 0 }, index: 0, a: null, b: null,
       t: 0, phaseT: 0, assist: false, crowdA: [], crowdB: [],
       says: { a: null, b: null }, greeted: { a: {}, b: {} }, photo: null
     };
@@ -107,13 +110,36 @@
     });
   }
 
+  // What a confirm on the title would choose ('start', 'sound', 'fullscreen'),
+  // or null outside the title and during the lock after a reload. ahead: the
+  // seconds until the step that will take the press (main asks from its key
+  // handler, a step early, so full screen opens inside the key press).
+  function menuChoice(game, ahead) {
+    if (game.phase !== 'title' || game.phaseT + (ahead || 0) < game.titleLock - EPS) return null;
+    return MENU[game.menu.index] || null;
+  }
+
+  // The title: a confirm acts on the item selected before this step's move,
+  // so it matches what main saw when the key went down. Jump alone does
+  // nothing here, and the confirm that starts scene 1 is not passed on.
+  function title(game, input, events) {
+    var choice = input.confirm ? menuChoice(game, 0) : null;
+    if (choice === 'start') { startScene(game, 0, events); return; }
+    if (choice) events.push({ type: 'menuToggle', item: choice });
+    var move = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+    if (move) {
+      game.menu.index = (game.menu.index + move + MENU.length) % MENU.length;
+      events.push({ type: 'menuMove', index: game.menu.index });
+    }
+  }
+
   function step(game, input, dt) {
     var events = [];
     game.t += dt;
 
     if (game.phase === 'title') {
       game.phaseT += dt;
-      if (input.jumpPressed && game.phaseT >= game.titleLock - EPS) startScene(game, 0, events);
+      title(game, input, events);
       return events;
     }
 
@@ -160,6 +186,7 @@
         game.phase = 'title';
         game.phaseT = 0;
         game.titleLock = TITLE_LOCK;
+        game.menu.index = 0;
         game.index = 0;
         game.a = null; game.b = null;
         game.assist = false;
@@ -204,8 +231,18 @@
     game.phaseT = Math.max(0, +seconds || 0);
   }
 
+  // Debug: ?menu=I,S,F shows the title with item I (0-2) selected, sound
+  // on (1) or off (0) and the full screen label on (1) or off (0). Missing
+  // parts take the start-up values; anything malformed gives null.
+  function menuParam(str) {
+    if (str === null || str === undefined || !/^[0-2](,[01](,[01])?)?$/.test(String(str))) return null;
+    var p = String(str).split(',');
+    return { index: +p[0], sound: p[1] !== '0', fullscreen: p[2] === '1' };
+  }
+
   TM.game = {
     create: create, step: step, startAt: startAt, atOutro: atOutro, atFinale: atFinale,
+    menuChoice: menuChoice, menuParam: menuParam, MENU: MENU,
     lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK, TITLE_LOCK: TITLE_LOCK, NEAR: NEAR
   };
   if (typeof module !== 'undefined') module.exports = TM;

@@ -340,18 +340,220 @@
     if (a > 0) alpha(ctx, a, function () { R(ctx, 0, 0, C.W, C.H, '#000000'); });
   }
 
-  // Over the two dimmed scene-1 sets (the view draws those first).
-  function title(ctx, t) {
-    alpha(ctx, 0.45, function () { R(ctx, 0, 0, C.W, C.H, '#000000'); });
-    alpha(ctx, 0.5, function () {
-      R(ctx, 0, 116, C.W, 44, '#000000');
-      R(ctx, 0, C.B_TOP + 14, C.W, 52, '#000000');
+  // ---- the title menu -------------------------------------------------------
+
+  // A key cap: a light face with a 1 px highlight along its top, a darker
+  // lower edge, the corners nipped off, and its legend in the pixel font, or
+  // for the arrow keys a drawn arrow. label: a string, or { icon: 'left' |
+  // 'right' | 'up' | 'down' }. (x, y) is the top left; returns the width.
+  var KEYCAP = {
+    h: 14, faceH: 11, edgeH: 3, letter: 15, space: 56, pad: 10,
+    face: '#efe6d2', hi: '#fffbf2', edge: '#a3917a', ink: '#2a2430'
+  };
+  // The up arrow, 7x7; the others are it turned.
+  var ARROW = ['...#...', '..###..', '.#####.', '#######', '..###..', '..###..', '..###..'];
+  function arrowLit(icon, r, c) {
+    var n = ARROW.length - 1;
+    if (icon === 'down') r = n - r;
+    else if (icon === 'left') { var t = r; r = c; c = t; }
+    else if (icon === 'right') { var u = r; r = n - c; c = u; }
+    return ARROW[r].charAt(c) === '#';
+  }
+  function keycapWidth(label, o) {
+    if (o && o.w) return o.w;
+    if (label && label.icon) return KEYCAP.letter;
+    if (label === TM.text.menu.keys.space) return KEYCAP.space;
+    return Math.max(KEYCAP.letter, F().width(label, 1) + KEYCAP.pad);
+  }
+  function keycap(ctx, x, y, label, o) {
+    var K = KEYCAP, w = keycapWidth(label, o);
+    x = Math.round(x); y = Math.round(y);
+    R(ctx, x + 1, y, w - 2, 1, K.hi);
+    R(ctx, x, y + 1, w, K.faceH - 1, K.face);
+    R(ctx, x, y + K.faceH, w, K.edgeH - 1, K.edge);
+    R(ctx, x + 1, y + K.h - 1, w - 2, 1, K.edge);
+    if (label && label.icon) {
+      var ix = x + Math.floor((w - 7) / 2), iy = y + 2;
+      ctx.fillStyle = K.ink;
+      for (var r = 0; r < 7; r++) {
+        for (var c = 0; c < 7; c++) if (arrowLit(label.icon, r, c)) ctx.fillRect(ix + c, iy + r, 1, 1);
+      }
+    } else {
+      F().text(ctx, label, x + Math.round((w - F().width(label, 1)) / 2), y + 2, K.ink, 1);
+    }
+    return w;
+  }
+
+  // Where everything on the title goes. Strip A: the title, then the menu
+  // on a plate with the hint for its keys. Strip B: the control overview as
+  // four lines of key caps (keys right-aligned on a gutter, what they do
+  // beside them; the third and fourth lines carry a second pair in a second
+  // column), then under a rule the three lines on how it works.
+  // Nothing goes on the divider band, where the ticker runs.
+  var MENU_C = {
+    dim: 0.5, plate: '#140f0c', plateA: 0.93, rim: '#7a6040',
+    on: '#ffeeb0', off: '#968b7a', said: '#f3ead8', soft: '#a99d89', how: '#e8dcc4', shade: '#3a2a1a'
+  };
+  var TITLE_Y = 16, ITEM_Y = 58, ITEM_PITCH = 24, HINT_Y = 134, HAT_W = 36;
+  var ROW_Y = C.B_TOP + 16, ROW_PITCH = 21, HOW_Y = C.B_TOP + 113, HOW_PITCH = 14;
+  var staticMenu = null;
+
+  function menuStatic() {
+    if (staticMenu) return staticMenu;
+    var M = TM.text.menu, Kk = M.keys, pieces = [], panels = [];
+    function K(l) { return { kind: 'key', label: l }; }
+    function I(icon) { return { kind: 'key', icon: icon }; }
+    function T(s) { return { kind: 'text', text: s, tone: 'soft' }; }
+    function tokenW(tk) { return tk.kind === 'key' ? keycapWidth(tk.icon ? { icon: tk.icon } : tk.label) : F().width(tk.text, 1); }
+    function gapBefore(prev, tk) { return prev && prev.kind === 'key' && tk.kind === 'key' ? 2 : 4; }
+    function runW(tokens) {
+      var w = 0;
+      for (var i = 0; i < tokens.length; i++) w += (i ? gapBefore(tokens[i - 1], tokens[i]) : 0) + tokenW(tokens[i]);
+      return w;
+    }
+    // Lays a run of tokens from x on a line of key caps at y.
+    function place(tokens, x, y, group, row) {
+      for (var i = 0; i < tokens.length; i++) {
+        var tk = tokens[i];
+        if (i) x += gapBefore(tokens[i - 1], tk);
+        var w = tokenW(tk), p = { kind: tk.kind, group: group, row: row, x: x, w: w };
+        if (tk.kind === 'key') { p.y = y; p.h = KEYCAP.h; if (tk.icon) p.icon = tk.icon; else p.label = tk.label; }
+        else { p.y = y + 2; p.h = 9; p.text = tk.text; p.tone = tk.tone; }
+        pieces.push(p);
+        x += w;
+      }
+      return x;
+    }
+
+    // the hint under the menu: what the keys do here
+    var hint = [[I('up'), I('down'), Object.assign(T(M.hint.move), { tone: 'said' })],
+      [K(Kk.space), T(M.or), K(Kk.enter), Object.assign(T(M.hint.choose), { tone: 'said' })]];
+    var hw = runW(hint[0].slice(0, 2)) + 6 + tokenW(hint[0][2]) + 20 + runW(hint[1].slice(0, 3)) + 6 + tokenW(hint[1][3]);
+    var hx = Math.round(C.W / 2 - hw / 2);
+    hx = place(hint[0].slice(0, 2), hx, HINT_Y, 'hint', 0) + 6;
+    hx = place([hint[0][2]], hx, HINT_Y, 'hint', 0) + 20;
+    hx = place(hint[1].slice(0, 3), hx, HINT_Y, 'hint', 0) + 6;
+    place([hint[1][3]], hx, HINT_Y, 'hint', 0);
+
+    // the four lines of controls: [keys, what they do] pairs
+    var D = M.does, lines = [
+      [[[I('left'), I('right'), T(M.or), K(Kk.a), K(Kk.d)], D.move]],
+      [[[K(Kk.space), T(M.or), I('up'), T(M.or), K(Kk.w)], D.jump]],
+      [[[K(Kk.f)], D.fullscreen], [[K(Kk.m)], D.mute]],
+      [[[K(Kk.shift), T(M.plus), K(Kk.n)], D.skip], [[K(Kk.shift), T(M.plus), K(Kk.r)], D.restart]]
+    ];
+    var cols = [{ keys: 0, does: 0 }, { keys: 0, does: 0 }], GAP = 8, COL_GAP = 28;
+    lines.forEach(function (line) {
+      line.forEach(function (pair, c) {
+        cols[c].keys = Math.max(cols[c].keys, runW(pair[0]));
+        cols[c].does = Math.max(cols[c].does, F().width(pair[1], 1));
+      });
     });
+    var total = cols[0].keys + GAP + cols[0].does + COL_GAP + cols[1].keys + GAP + cols[1].does;
+    var gutter = [Math.round(C.W / 2 - total / 2) + cols[0].keys];
+    gutter.push(gutter[0] + GAP + cols[0].does + COL_GAP + cols[1].keys);
+    lines.forEach(function (line, r) {
+      var y = ROW_Y + r * ROW_PITCH;
+      line.forEach(function (pair, c) {
+        place(pair[0], gutter[c] - runW(pair[0]), y, 'controls', r);
+        place([Object.assign(T(pair[1]), { tone: 'said' })], gutter[c] + GAP, y, 'controls', r);
+      });
+    });
+
+    // how it works
+    var howW = 0;
+    M.how.forEach(function (s, i) {
+      var w = F().width(s, 1);
+      howW = Math.max(howW, w);
+      pieces.push({ kind: 'text', group: 'how', row: i, text: s, tone: 'how', x: Math.round(C.W / 2 - w / 2), y: HOW_Y + i * HOW_PITCH, w: w, h: 9 });
+    });
+
+    // the plates: the menu and its hint; the controls and how it works
+    var mw = Math.max(hw, HAT_W + menuItemsW()) + 40;
+    panels.push({ x: Math.round(C.W / 2 - mw / 2), y: ITEM_Y - 12, w: mw, h: HINT_Y + KEYCAP.h + 10 - (ITEM_Y - 12) });
+    var bw = Math.max(total, howW) + 40;
+    var by = ROW_Y - 10, rule = Math.round((ROW_Y + 3 * ROW_PITCH + KEYCAP.h + HOW_Y) / 2);
+    panels.push({ x: Math.round(C.W / 2 - bw / 2), y: by, w: bw, h: HOW_Y + 2 * HOW_PITCH + 9 + 10 - by, rule: rule });
+
+    staticMenu = { pieces: pieces, panels: panels };
+    return staticMenu;
+  }
+
+  // The widest the menu's items can be, so the column holds still when a
+  // label changes.
+  function menuItemsW() {
+    var M = TM.text.menu, w = 0;
+    [M.start, M.soundOn, M.soundOff, M.fullOn, M.fullOff].forEach(function (s) { w = Math.max(w, F().width(s, 2)); });
+    return w;
+  }
+
+  // Pure: the title screen laid out for env.menu ({ sound, fullscreen },
+  // missing: sound on, full screen off) and game.menu.index (missing: 0).
+  // items: the three entries, top to bottom; hat: where the marker's brim
+  // sits (2x, bob not included) and hatBox the space it takes; panels and
+  // pieces: the plates, key caps and lines of text.
+  function menuLayout(env, game) {
+    var M = TM.text.menu, st = menuStatic();
+    var m = (env && env.menu) || {}, sound = m.sound !== false, full = !!m.fullscreen;
+    var index = game && game.menu ? game.menu.index : 0;
+    var labels = [M.start, sound ? M.soundOn : M.soundOff, full ? M.fullOn : M.fullOff];
+    var x = Math.round(C.W / 2 - (HAT_W + menuItemsW()) / 2) + HAT_W, items = [];
+    for (var i = 0; i < labels.length; i++) {
+      items.push({ label: labels[i], x: x, y: ITEM_Y + i * ITEM_PITCH, w: F().width(labels[i], 2), h: 14, selected: i === index });
+    }
+    var sel = items[index] || items[0];
+    var hat = { x: sel.x - 21, y: sel.y + 15 };
+    var tw = F().width(TM.text.title, 3);
+    return {
+      title: { x: Math.round(C.W / 2 - tw / 2), y: TITLE_Y, w: tw + 2, h: 23 },
+      items: items, hat: hat, hatBox: { x: hat.x - 14, y: hat.y - 14, w: 28, h: 15 },
+      panels: st.panels, pieces: st.pieces
+    };
+  }
+
+  // The marker's bob: 0 or 1 px, a little under twice a second.
+  function menuBob(t) { return Math.floor((t || 0) * 1.6) % 2; }
+
+  // A plate with its corners nipped off, a 1 px rim, and a rule across it
+  // at p.rule when it holds two blocks.
+  function plate(ctx, p) {
+    alpha(ctx, MENU_C.plateA, function () {
+      R(ctx, p.x + 1, p.y + 1, p.w - 2, p.h - 2, MENU_C.plate);
+    });
+    R(ctx, p.x + 2, p.y, p.w - 4, 1, MENU_C.rim);
+    R(ctx, p.x + 2, p.y + p.h - 1, p.w - 4, 1, MENU_C.rim);
+    R(ctx, p.x, p.y + 2, 1, p.h - 4, MENU_C.rim);
+    R(ctx, p.x + p.w - 1, p.y + 2, 1, p.h - 4, MENU_C.rim);
+    R(ctx, p.x + 1, p.y + 1, 1, 1, MENU_C.rim);
+    R(ctx, p.x + p.w - 2, p.y + 1, 1, 1, MENU_C.rim);
+    R(ctx, p.x + 1, p.y + p.h - 2, 1, 1, MENU_C.rim);
+    R(ctx, p.x + p.w - 2, p.y + p.h - 2, 1, 1, MENU_C.rim);
+    if (p.rule) R(ctx, p.x + 12, p.rule, p.w - 24, 1, MENU_C.rim);
+  }
+
+  // The start-up menu over the two dimmed scene-1 sets (the view draws
+  // those first, and the ticker after). Nothing blinks; the hat bobs.
+  function title(ctx, t, env, game) {
+    var L = menuLayout(env, game), i;
+    alpha(ctx, MENU_C.dim, function () { R(ctx, 0, 0, C.W, C.H, '#000000'); });
     R(ctx, 0, C.STRIP_H, C.W, C.DIV, '#000000');
-    centred(ctx, TM.text.title, C.W / 2 + 2, 130, '#3a2a1a', 3);
-    centred(ctx, TM.text.title, C.W / 2, 128, STRAW, 3);
-    centred(ctx, TM.text.controls, C.W / 2, C.B_TOP + 22, '#d8d0c4', 1);
-    if (Math.floor((t || 0) * 2) % 2 === 0) centred(ctx, TM.text.pressSpace, C.W / 2, C.B_TOP + 40, '#ffffff', 2);
+    for (i = 0; i < L.panels.length; i++) plate(ctx, L.panels[i]);
+    F().text(ctx, TM.text.title, L.title.x + 2, L.title.y + 2, MENU_C.shade, 3);
+    F().text(ctx, TM.text.title, L.title.x, L.title.y, STRAW, 3);
+    for (i = 0; i < L.items.length; i++) {
+      var it = L.items[i];
+      F().text(ctx, it.label, it.x, it.y, it.selected ? MENU_C.on : MENU_C.off, 2);
+    }
+    ctx.save();
+    ctx.translate(L.hat.x, L.hat.y + menuBob(t));
+    ctx.scale(2, 2);
+    TM.figures.hat(ctx, 0, 0);
+    ctx.restore();
+    for (i = 0; i < L.pieces.length; i++) {
+      var p = L.pieces[i];
+      if (p.kind === 'key') keycap(ctx, p.x, p.y, p.icon ? { icon: p.icon } : p.label);
+      else F().text(ctx, p.text, p.x, p.y, MENU_C[p.tone] || MENU_C.said, 1);
+    }
   }
 
   function inStrip(ctx, side, fn) {
@@ -439,6 +641,7 @@
     label: label, caption: caption, captionBox: captionBox, overlaps: overlaps,
     bubbleBox: bubbleBox, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
     shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage, ticker: ticker,
+    menuLayout: menuLayout, menuBob: menuBob, keycap: keycap, keycapWidth: keycapWidth, KEYCAP: KEYCAP,
     FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER, TICKER: TICK,
     SWEEP: { seconds: SWEEP_S, band: BAND, barH: BAR_H }
   };

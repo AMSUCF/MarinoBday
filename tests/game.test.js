@@ -5,6 +5,11 @@ const TM = loadAll();
 const C = TM.C;
 const IDLE = { left: false, right: false, jumpPressed: false, skip: false, restart: false };
 const JUMP = Object.assign({}, IDLE, { jumpPressed: true });
+// Space on the title: it confirms and, as in play, presses jump.
+const START = Object.assign({}, IDLE, { jumpPressed: true, confirm: true });
+const CONFIRM = Object.assign({}, IDLE, { confirm: true });
+const UP = Object.assign({}, IDLE, { up: true });
+const DOWN = Object.assign({}, IDLE, { down: true });
 const SKIP = Object.assign({}, IDLE, { skip: true });
 const RESTART = Object.assign({}, IDLE, { restart: true });
 const types = (ev, ...t) => ev.filter(e => t.includes(e.type));
@@ -25,7 +30,7 @@ function easy(n, idA, idB) {
 }
 function begin(scenes) {
   const g = TM.game.create(scenes);
-  TM.game.step(g, JUMP, C.DT);
+  TM.game.step(g, START, C.DT);
   return g;
 }
 // Walk right until the scene ends (phase leaves 'scene'); returns the events.
@@ -42,13 +47,14 @@ function frames(g, input, n) {
   return ev;
 }
 
-test('title waits for jump, then scene 0 starts', () => {
+test('title waits for confirm on Start, then scene 0 starts', () => {
   const g = TM.game.create([easy(1, 'ann', 'amy')]);
   assert.strictEqual(g.phase, 'title');
   assert.deepStrictEqual(frames(g, IDLE, 30), []);
   assert.strictEqual(g.phase, 'title');
   assert.strictEqual(g.a, null);
-  const ev = TM.game.step(g, JUMP, C.DT);
+  assert.deepStrictEqual(g.menu, { index: 0 });
+  const ev = TM.game.step(g, START, C.DT);
   assert.deepStrictEqual(ev, [{ type: 'sceneStart', index: 0 }]);
   assert.strictEqual(g.phase, 'scene');
   assert.strictEqual(g.index, 0);
@@ -240,24 +246,115 @@ test('finale ignores jump until the lock ends, then reloads to title with empty 
   assert.strictEqual(g.index, 0);
 });
 
-test('after a reload the title ignores jump for a second, then scene 1 starts', () => {
+test('after a reload the menu is back on Start and ignores confirm for a second, then scene 1 starts', () => {
   const g = begin([easy(1, 'ann', 'amy')]);
   finish(g);
   frames(g, IDLE, Math.round(C.OUTRO * 60));
   frames(g, IDLE, TM.game.FINALE_LOCK * 60);
+  g.menu.index = 2;
   assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'reload' }]);
+  assert.strictEqual(g.menu.index, 0, 'Start selected again');
   frames(g, IDLE, 30 - 1);
-  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [], '0.5 s after the reload');
+  assert.deepStrictEqual(TM.game.step(g, START, C.DT), [], '0.5 s after the reload');
   assert.strictEqual(g.phase, 'title');
   frames(g, IDLE, 28);
-  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [], 'just before 1.0 s');
-  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }], 'at 1.0 s');
+  assert.deepStrictEqual(TM.game.step(g, START, C.DT), [], 'just before 1.0 s');
+  assert.deepStrictEqual(TM.game.step(g, START, C.DT), [{ type: 'sceneStart', index: 0 }], 'at 1.0 s');
   assert.deepStrictEqual(g.a.crowd, []);
 });
 
-test('the very first title takes jump at once', () => {
+test('the title lock holds the toggles too, but not the selection', () => {
+  const g = begin([easy(1, 'ann', 'amy')]);
+  finish(g);
+  frames(g, IDLE, Math.round(C.OUTRO * 60));
+  frames(g, IDLE, TM.game.FINALE_LOCK * 60);
+  TM.game.step(g, JUMP, C.DT);
+  assert.deepStrictEqual(TM.game.step(g, DOWN, C.DT), [{ type: 'menuMove', index: 1 }]);
+  assert.deepStrictEqual(TM.game.step(g, CONFIRM, C.DT), [], 'sound is not toggled during the lock');
+  frames(g, IDLE, 60);
+  assert.deepStrictEqual(TM.game.step(g, CONFIRM, C.DT), [{ type: 'menuToggle', item: 'sound' }]);
+});
+
+test('the very first title takes confirm at once', () => {
   const g = TM.game.create([easy(1, 'ann', 'amy')]);
-  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }]);
+  assert.deepStrictEqual(TM.game.step(g, CONFIRM, C.DT), [{ type: 'sceneStart', index: 0 }]);
+});
+
+test('down, down, down wraps back to Start; up from Start goes to Full screen', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  assert.deepStrictEqual(TM.game.step(g, DOWN, C.DT), [{ type: 'menuMove', index: 1 }]);
+  assert.deepStrictEqual(TM.game.step(g, DOWN, C.DT), [{ type: 'menuMove', index: 2 }]);
+  assert.deepStrictEqual(TM.game.step(g, DOWN, C.DT), [{ type: 'menuMove', index: 0 }]);
+  assert.strictEqual(g.menu.index, 0);
+  assert.deepStrictEqual(TM.game.step(g, UP, C.DT), [{ type: 'menuMove', index: 2 }]);
+  assert.deepStrictEqual(TM.game.step(g, UP, C.DT), [{ type: 'menuMove', index: 1 }]);
+  assert.deepStrictEqual(frames(g, IDLE, 10), []);
+  assert.strictEqual(g.menu.index, 1);
+  assert.strictEqual(g.phase, 'title');
+});
+
+test('confirm on Sound or Full screen emits a toggle and stays on the title', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  TM.game.step(g, DOWN, C.DT);
+  assert.deepStrictEqual(TM.game.step(g, CONFIRM, C.DT), [{ type: 'menuToggle', item: 'sound' }]);
+  assert.strictEqual(g.phase, 'title');
+  assert.strictEqual(g.menu.index, 1);
+  TM.game.step(g, DOWN, C.DT);
+  assert.deepStrictEqual(TM.game.step(g, START, C.DT), [{ type: 'menuToggle', item: 'fullscreen' }], 'Space on Full screen');
+  assert.strictEqual(g.phase, 'title');
+  assert.strictEqual(g.a, null);
+});
+
+test('jump alone does not start the game from the title: ArrowUp only moves the selection', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  // ArrowUp sets jumpPressed and up together
+  const ev = TM.game.step(g, Object.assign({}, IDLE, { jumpPressed: true, up: true }), C.DT);
+  assert.deepStrictEqual(ev, [{ type: 'menuMove', index: 2 }]);
+  assert.deepStrictEqual(frames(g, JUMP, 5), []);
+  assert.strictEqual(g.phase, 'title');
+});
+
+test('confirm on Start begins scene 1 with neither Mark jumping on the first frame', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  TM.game.step(g, START, C.DT);
+  assert.strictEqual(g.phase, 'scene');
+  TM.game.step(g, IDLE, C.DT);
+  assert.ok(g.a.mark.vy >= 0 && g.b.mark.vy >= 0, 'no jump carried into the scene');
+  assert.ok(g.a.mark.onGround && g.b.mark.onGround);
+});
+
+test('a confirm and a move in the same step act on the item that was selected', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  TM.game.step(g, DOWN, C.DT);
+  const ev = TM.game.step(g, Object.assign({}, IDLE, { confirm: true, down: true }), C.DT);
+  assert.deepStrictEqual(ev, [{ type: 'menuToggle', item: 'sound' }, { type: 'menuMove', index: 2 }]);
+  const h = TM.game.create([easy(1, 'ann', 'amy')]);
+  assert.deepStrictEqual(TM.game.step(h, Object.assign({}, IDLE, { confirm: true, down: true }), C.DT), [{ type: 'sceneStart', index: 0 }]);
+});
+
+test('menuChoice says what a confirm would do now, or one step ahead; null outside the title or in the lock', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), 'start');
+  g.menu.index = 1;
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), 'sound');
+  g.menu.index = 2;
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), 'fullscreen');
+  // in the lock after a reload: the step that takes the press must be past it
+  g.titleLock = TM.game.TITLE_LOCK;
+  g.phaseT = TM.game.TITLE_LOCK - 2 * C.DT;
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), null);
+  g.phaseT = TM.game.TITLE_LOCK - C.DT;
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), 'fullscreen');
+  assert.strictEqual(TM.game.menuChoice(g, 0), null);
+  TM.game.startAt(g, 0);
+  assert.strictEqual(TM.game.menuChoice(g, C.DT), null);
+});
+
+test('menuParam reads ?menu=I,S,F for review shots, and refuses anything else', () => {
+  assert.deepStrictEqual(TM.game.menuParam('0,1,0'), { index: 0, sound: true, fullscreen: false });
+  assert.deepStrictEqual(TM.game.menuParam('2,0,1'), { index: 2, sound: false, fullscreen: true });
+  assert.deepStrictEqual(TM.game.menuParam('1'), { index: 1, sound: true, fullscreen: false });
+  for (const bad of [null, '', '3,1,1', '-1', 'x,1,0', '1,2,0']) assert.strictEqual(TM.game.menuParam(bad), null, String(bad));
 });
 
 test('scene start makes the first person on each side speak their greet line', () => {
@@ -266,7 +363,7 @@ test('scene start makes the first person on each side speak their greet line', (
   sc.b.people[0].greet = 'Hello from B';
   const g = TM.game.create([sc]);
   assert.deepStrictEqual(g.says, { a: null, b: null });
-  TM.game.step(g, JUMP, C.DT);
+  TM.game.step(g, START, C.DT);
   assert.deepStrictEqual(g.says.a, { id: 'ann', text: 'Hello from A', t: 0 });
   assert.deepStrictEqual(g.says.b, { id: 'amy', text: 'Hello from B', t: 0 });
   frames(g, IDLE, 30);

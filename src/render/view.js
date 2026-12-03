@@ -318,7 +318,7 @@
     var first = sceneById(game, 1);
     backdrop(ctx, first, 'a', env.time);
     backdrop(ctx, first, 'b', env.time);
-    TM.ui.title(ctx, env.time);
+    TM.ui.title(ctx, env.time, env, game);
     TM.ui.ticker(ctx, TM.text.ticker, env.time, lookB(first));
   }
 
