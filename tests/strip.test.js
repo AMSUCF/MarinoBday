@@ -131,7 +131,8 @@ test('a delivered person joins the crowd and followerPos trails Mark', () => {
   assert.strictEqual(f0.facing, 1);
   assert.strictEqual(f0.y, 160);
   const oldest = TM.strip.followerPos(s, 1000);
-  assert.strictEqual(oldest.x, s.trail[0].x);
+  assert.strictEqual(oldest.y, s.trail[0].y);
+  assert.ok(oldest.x >= 8 && oldest.x <= s.trail[0].x);
 });
 
 test('crowd passed to create is kept and extended', () => {
@@ -159,10 +160,28 @@ test('done is emitted exactly once', () => {
   assert.strictEqual(types(more, 'done').length, 0);
 });
 
-test('followerPos works straight after create, before any step', () => {
-  const s = mk([], [], null, ['mary', 'john']);
-  const f = TM.strip.followerPos(s, 1);
-  assert.strictEqual(f.x, s.level.start.x);
-  assert.strictEqual(f.y, s.level.start.y);
-  assert.strictEqual(f.facing, 1);
+test('followerPos works straight after create and spreads a crowd behind Mark', () => {
+  const s = mk([[5, 'M']], [], null, ['a1', 'b2', 'c3']);
+  const cx = s.mark.x + s.mark.w / 2;
+  const xs = [0, 1, 2].map(i => TM.strip.followerPos(s, i));
+  assert.deepStrictEqual(xs.map(f => f.x), [cx - 9, cx - 18, cx - 27]);
+  for (const f of xs) {
+    assert.ok(f.x < cx && f.x >= 8 && f.x <= 632);
+    assert.strictEqual(f.y, s.level.start.y);
+    assert.strictEqual(f.facing, 1);
+  }
+});
+
+test('spread followers keep their order after Mark runs right', () => {
+  const s = mk([[5, 'M']], [], null, ['a1', 'b2', 'c3']);
+  run(s, RIGHT, 120);
+  const cx = s.mark.x + s.mark.w / 2;
+  const xs = [0, 1, 2].map(i => TM.strip.followerPos(s, i).x);
+  assert.ok(cx > xs[0] && xs[0] > xs[1] && xs[1] > xs[2], [cx].concat(xs).join(','));
+});
+
+test('followers near the left wall are clamped to x >= 8', () => {
+  const s = mk([], [], null, ['a1', 'b2', 'c3']);
+  for (let i = 0; i < 3; i++) assert.ok(TM.strip.followerPos(s, i).x >= 8);
+  assert.strictEqual(TM.strip.followerPos(s, 2).x, 8);
 });

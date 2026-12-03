@@ -122,10 +122,16 @@
     return events;
   }
 
+  var FOLLOW_SPREAD = 9;
+
   function followerPos(strip, i) {
     var idx = strip.trail.length - 1 - C.FOLLOW_GAP * (i + 1);
     if (idx < 0) idx = 0;
     var t = strip.trail[idx];
+    var m = strip.mark, cx = m.x + m.w / 2, off = FOLLOW_SPREAD * (i + 1);
+    if (Math.abs(t.x - cx) < off) {
+      return { x: Math.max(8, Math.min(C.W - 8, cx - m.facing * off)), y: t.y, facing: t.facing };
+    }
     return { x: t.x, y: t.y, facing: t.facing };
   }
 
