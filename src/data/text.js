@@ -1,0 +1,67 @@
+(function (root) {
+  var TM = root.TM = root.TM || {};
+
+  TM.text = {
+    title: 'TWO MEMORIES OF MARK MARINO',
+    labelA: 'MEMORY A',
+    labelB: 'MEMORY B',
+    gapCard: ['MIND THE GAP', 'ATTENTION À LA MARCHE'],
+    birthday: 'HAPPY BIRTHDAY, MARK',
+    replay: 'Is a "Long Playthrough" Still a Replay?',
+    pressSpace: 'press space',
+    controls: 'arrows or A/D to move · space to jump',
+
+    // Memory B's news ticker: the Journal's running jokes mixed with the program.
+    ticker: [
+      'Conferring Nothing Since Forever',
+      'Education with a point. The point is now billable.',
+      'Colleagues, Digressors, and those of you still on the Wait List',
+      'Zero em dashes remain',
+      'Em dashes remain banned; semicolons report feeling watched',
+      'Each paragraph costs the energy output of a small medieval village',
+      'Dining services: the Limerick Diet',
+      'ARDIN General Assembly 13:50',
+      'Can LLMs Generate Horror Atmosphere? Ask Advising Unit 42',
+      'Creative Drift detected in Memory B',
+      'NextPage',
+      'When the Loop Closes',
+      'Adapt | abilities',
+      'Tuk-Tuk at Night (sign-up required)',
+      'Late-Breaking Works (6 minutes each)',
+      'Proceed to coaches 17:30 · Dinner cruise boards 19:30',
+      'Closing and Awards'
+    ],
+
+    // Signage and posters, keyed by short name. Titles are quoted from the
+    // two conference programs.
+    posters: {
+      congress: 'Congress of Fakery',
+      congressSub: 'a roundtable conversation on frauds, hoaxes, and other forms of informational flimflam',
+      deseve: 'Pavillon J.-A. DeSève · DS-R510',
+      heartbeats: 'HeartBeats',
+      youreOn: "You're On",
+      nanowatt: 'Nanowatt',
+      andromeda: 'Andromeda and Eliza',
+      schedule: ['Seduced by the Gap', 'An Atlas of Hypertext: Gaps in the Maps', 'Spark Gap', 'Do Games Really Ever End?'],
+      quilt: 'Blocked Connections',
+      karaokeSong: "Towards E-Lit's #1 Hit",
+      wobbles: 'Mrs. Wobbles and the Tangerine House',
+      background: [
+        'Janky Materiality', 'Hey Siri, Tell Me a Story', 'Welcome to the Antique', 'Nothing to See Here',
+        'Où est la marche / Where is the step ?', 'Mod Cyberspace, Mod the World!', 'Humor & Constraint in Electronic Literature'
+      ],
+      theme: 'Adapt | abilities',
+      building: 'Sri Sattha Building',
+      rooms: ['SB301', 'SB315', 'SB316'],
+      floor: '2nd floor',
+      taxi: 'Tell the taxi: Faculty of Political Science RU',
+      tuktuk: 'Tuk-Tuk at Night (sign-up required)',
+      plinths: ['Ted is Dead', 'The Grand Hotel Galactic Center', 'Hermeneutic Machine Variation VIII'],
+      lateBreaking: 'Late-Breaking Works (6 minutes each)',
+      closing: 'Closing and Awards',
+      coaches: 'Proceed to coaches 17:30 · Dinner cruise boards 19:30'
+    }
+  };
+
+  if (typeof module !== 'undefined') module.exports = TM;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

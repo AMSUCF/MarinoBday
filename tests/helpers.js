@@ -9,6 +9,8 @@ const SRC_FILES = [
   'src/logic/physics.js',
   'src/logic/strip.js',
   'src/logic/game.js',
+  'src/render/font.js',
+  'src/data/text.js',
 ];
 
 function loadAll() {
@@ -54,4 +56,20 @@ function runScript(game, str) {
   return events;
 }
 
-module.exports = { SRC_FILES, loadAll, fakeCtx, parseScript, runScript };
+// Every string shown on screen: walks TM.text, TM.cast and TM.scenes (the last
+// two arrive in later tasks), skipping keys that hold layout or ids.
+const SKIP_KEYS = new Set(['rows', 'solution', 'set', 'look', 'id']);
+function allStrings(TM) {
+  const out = [];
+  const walk = v => {
+    if (typeof v === 'string') out.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') {
+      for (const k of Object.keys(v)) if (!SKIP_KEYS.has(k)) walk(v[k]);
+    }
+  };
+  for (const root of [TM.text, TM.cast, TM.scenes]) if (root !== undefined) walk(root);
+  return out;
+}
+
+module.exports = { SRC_FILES, loadAll, fakeCtx, parseScript, runScript, allStrings };
