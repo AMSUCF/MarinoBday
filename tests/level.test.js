@@ -74,3 +74,33 @@ test('tileAt: sides are solid, above and below are empty', () => {
   assert.strictEqual(TM.level.tileAt(lv, 50, -5), '.');
   assert.strictEqual(TM.level.tileAt(lv, 50, 170), '#');
 });
+
+test('people are returned in slot order even when 2 is on an earlier row', () => {
+  const rows = blank();
+  put(rows, 9, 2, 'M');
+  put(rows, 3, 10, 'h');
+  put(rows, 3, 12, 'h');
+  put(rows, 4, 20, '1');
+  put(rows, 2, 30, '2');
+  const lv = TM.level.parse(rows);
+  assert.deepStrictEqual(lv.people.map(p => p.slot), [1, 2]);
+  assert.strictEqual(lv.people[0].x, 328);
+});
+
+test('parse rejects a duplicate slot', () => {
+  const rows = blank();
+  put(rows, 9, 2, 'M');
+  put(rows, 3, 10, 'h');
+  put(rows, 3, 12, 'h');
+  put(rows, 4, 20, '1');
+  put(rows, 5, 30, '1');
+  assert.throws(() => TM.level.parse(rows), /slot 1/);
+});
+
+test('parse rejects slot 2 without slot 1', () => {
+  const rows = blank();
+  put(rows, 9, 2, 'M');
+  put(rows, 3, 10, 'h');
+  put(rows, 4, 20, '2');
+  assert.throws(() => TM.level.parse(rows), /slot 2 without slot 1/);
+});

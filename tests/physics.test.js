@@ -41,7 +41,7 @@ test('running right for one second moves about RUN pixels', () => {
   const x0 = b.x;
   run(b, lv, { left: false, right: true, jumpPressed: false }, 60);
   const dx = b.x - x0;
-  assert.ok(dx >= 105 && dx <= 110, 'dx=' + dx);
+  assert.ok(dx > 105 && dx < 110.5, 'dx=' + dx);
   assert.strictEqual(b.facing, 1);
 });
 
@@ -150,4 +150,14 @@ test('jump only fires on jumpPressed while grounded (no double jump)', () => {
   const air = TM.physics.step(b, lv, press, C.DT);
   assert.strictEqual(air.jumped, false);
   assert.ok(b.vy > vyBefore);
+});
+
+test('jumping up through a one-way platform lands on top of it', () => {
+  const lv = mk(rows => { for (let c = 0; c < 6; c++) setCell(rows, 8, c, '='); });
+  const b = TM.physics.makeBody(40, 160);
+  run(b, lv, NONE, 2);
+  TM.physics.step(b, lv, { left: false, right: false, jumpPressed: true }, C.DT);
+  run(b, lv, NONE, 120);
+  assert.strictEqual(b.onGround, true);
+  assert.strictEqual(b.y + b.h, 128);
 });

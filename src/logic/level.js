@@ -33,6 +33,13 @@
     if (pickups.length !== people.length) {
       throw new Error('level has ' + pickups.length + ' pickups (h) but ' + people.length + ' people');
     }
+    var seen = {};
+    for (var i = 0; i < people.length; i++) {
+      if (seen[people[i].slot]) throw new Error('level has more than one person with slot ' + people[i].slot);
+      seen[people[i].slot] = true;
+    }
+    if (seen[2] && !seen[1]) throw new Error('level has person slot 2 without slot 1');
+    people.sort(function (a, b) { return a.slot - b.slot; });
     return { tiles: tiles, start: start, pickups: pickups, people: people };
   }
 
