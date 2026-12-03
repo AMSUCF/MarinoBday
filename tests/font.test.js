@@ -25,20 +25,33 @@ test('no on-screen string contains an em dash', () => {
   for (const s of allStrings(TM)) assert.ok(!s.includes('—'), s);
 });
 
-test('every glyph is 7 rows of 5 pixels', () => {
+test('every glyph is 7 rows of 5 pixels, or 9 rows when it has a descender', () => {
   for (const [ch, g] of Object.entries(TM.font.glyphs)) {
-    assert.equal(g.length, 7, ch);
+    assert.ok(g.length === 7 || g.length === 9, ch);
     for (const row of g) assert.match(row, /^[#.]{5}$/, ch);
   }
 });
 
-test('no two glyphs are identical', () => {
+// A capital and its lowercase may share a bitmap (accented O in small size, for instance).
+test('no two glyphs are identical unless they are case variants', () => {
   const seen = new Map();
   for (const [ch, g] of Object.entries(TM.font.glyphs)) {
     const k = g.join('/');
-    assert.ok(!seen.has(k), `"${ch}" duplicates "${seen.get(k)}"`);
+    assert.ok(!seen.has(k) || seen.get(k).toLowerCase() === ch.toLowerCase(), `"${ch}" duplicates "${seen.get(k)}"`);
     seen.set(k, ch);
   }
+});
+
+test('g j p q y hang below the baseline and p differs from P', () => {
+  const base = TM.font.bounds('a').bottom;
+  for (const ch of 'gjpqy') assert.ok(TM.font.bounds(ch).bottom > base, ch);
+  assert.notDeepEqual(TM.font.glyphs.p, TM.font.glyphs.P);
+  assert.equal(TM.font.lineHeight, 11);
+});
+
+test('circumflex capitals differ from grave capitals', () => {
+  assert.notDeepEqual(TM.font.glyphs['Ê'], TM.font.glyphs['È']);
+  assert.notDeepEqual(TM.font.glyphs['ê'], TM.font.glyphs['è']);
 });
 
 test('width counts 6 pixels per character minus the last gap', () => {
@@ -73,7 +86,7 @@ test('text fills lit pixels at integer coordinates scaled by the scale', () => {
     assert.ok(r.every(Number.isInteger));
     assert.equal(r[2], 3);
     assert.equal(r[3], 3);
-    assert.ok(r[0] >= 10 && r[0] < 10 + 15 && r[1] >= 20 && r[1] < 20 + 21);
+    assert.ok(r[0] >= 10 && r[0] < 10 + 15 && r[1] >= 20 && r[1] < 20 + 27);
   }
 });
 
