@@ -33,12 +33,54 @@ const SRC_FILES = [
   'src/render/sets/b3.js',
   'src/render/sets/b7.js',
   'src/render/view.js',
+  'src/audio/synth.js',
+  'src/audio/sfx.js',
 ];
 
 function loadAll() {
   let TM;
   for (const f of SRC_FILES) TM = require(path.join(__dirname, '..', f));
   return TM;
+}
+
+// Records every node a synth creates, so audio tests can check what was
+// scheduled. Params log each scheduling call in `calls` as { fn, v, t }.
+function stubAudio() {
+  const nodes = [];
+  const param = (v) => {
+    const p = { value: v, calls: [] };
+    for (const fn of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime']) {
+      p[fn] = (val, t) => { p.calls.push({ fn, v: val, t }); return p; };
+    }
+    return p;
+  };
+  const node = (kind, extra) => {
+    const n = Object.assign({ kind, connections: [] }, extra);
+    n.connect = (dest) => { n.connections.push(dest); return dest; };
+    n.disconnect = () => {};
+    nodes.push(n);
+    return n;
+  };
+  const source = (kind, extra) => {
+    const n = node(kind, extra);
+    n.started = []; n.stopped = [];
+    n.start = (t) => { n.started.push(t === undefined ? 0 : t); };
+    n.stop = (t) => { n.stopped.push(t === undefined ? 0 : t); };
+    return n;
+  };
+  const ctx = {
+    currentTime: 1, sampleRate: 8000, state: 'running', destination: { kind: 'destination' },
+    resume() { ctx.state = 'running'; return Promise.resolve(); },
+    createGain() { return node('gain', { gain: param(1) }); },
+    createDynamicsCompressor() { return node('compressor', { threshold: param(-24), knee: param(30), ratio: param(12), attack: param(0.003), release: param(0.25) }); },
+    createStereoPanner() { return node('panner', { pan: param(0) }); },
+    createBiquadFilter() { return node('filter', { type: 'lowpass', frequency: param(350), Q: param(1) }); },
+    createOscillator() { return source('oscillator', { type: 'sine', frequency: param(440), detune: param(0) }); },
+    createBufferSource() { return source('bufferSource', { buffer: null, loop: false }); },
+    createBuffer(ch, len, rate) { const d = new Float32Array(len); return { numberOfChannels: ch, length: len, sampleRate: rate, getChannelData: () => d }; },
+  };
+  const Cls = function () { return ctx; };
+  return { Cls, ctx, nodes, sources: () => nodes.filter(n => n.start) };
 }
 
 function fakeCtx() {
@@ -94,4 +136,4 @@ function allStrings(TM) {
   return out;
 }
 
-module.exports = { SRC_FILES, loadAll, fakeCtx, parseScript, runScript, allStrings };
+module.exports = { SRC_FILES, stubAudio, loadAll, fakeCtx, parseScript, runScript, allStrings };

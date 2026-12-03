@@ -84,16 +84,25 @@
 
   function toggleFullscreen() {
     var el = canvas.parentElement;
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (el.requestFullscreen) el.requestFullscreen();
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    else if (el.requestFullscreen) el.requestFullscreen().catch(function () {});
   }
 
+  // Browsers only start audio after a key press, so it is created on the first one.
+  var audioStarted = false;
   window.addEventListener('keydown', function (ev) {
+    if (TM.input.isModified(ev)) return;   // Ctrl+R and friends belong to the browser
     if (TM.input.handles(ev.code)) ev.preventDefault();
+    if (!audioStarted) {
+      audioStarted = true;
+      TM.audio.init(window.AudioContext || window.webkitAudioContext);
+    }
+    TM.audio.resume();
     TM.input.keydown(input, ev.code);
   });
   window.addEventListener('keyup', function (ev) {
-    if (TM.input.handles(ev.code)) ev.preventDefault();
+    // Releases are always fed through so a key held before Ctrl cannot stick.
+    if (!TM.input.isModified(ev) && TM.input.handles(ev.code)) ev.preventDefault();
     TM.input.keyup(input, ev.code);
   });
   window.addEventListener('blur', function () { TM.input.blur(input); });
@@ -102,9 +111,25 @@
   resize();
 
   var gameTime = 0;
+  var STEP_EVERY = 0.22;
+  var stepTimer = { a: 0, b: 0 };
+  function footsteps(side) {
+    var strip = game[side];
+    var moving = game.phase === 'scene' && strip && strip.freeze <= 0 && strip.mark.onGround && strip.mark.vx !== 0;
+    if (!moving) { stepTimer[side] = 0; return; }
+    stepTimer[side] -= C.DT;
+    if (stepTimer[side] <= 0) {
+      stepTimer[side] += STEP_EVERY;
+      TM.audio.sfx('step', { side: side });
+    }
+  }
   function tick(inp) {
     if (inp.fullscreen) toggleFullscreen();
-    TM.game.step(game, inp, C.DT);
+    if (inp.mute) TM.audio.setMuted(!TM.audio.muted());
+    var events = TM.game.step(game, inp, C.DT);
+    TM.audio.onEvents(events);
+    footsteps('a');
+    footsteps('b');
     gameTime += C.DT;
   }
   function paint() { TM.view.draw(ctx, game, { time: gameTime }); }

@@ -12,7 +12,7 @@ test('one sixtieth of a second is one step', () => {
 test('a 3 second stall runs at most 5 steps and drops the rest', () => {
   const r = TM.loop.advance(0, 3);
   assert.strictEqual(r.steps, 5);
-  assert.ok(r.acc < TM.C.DT);
+  assert.strictEqual(r.acc, 0);
 });
 
 test('small remainders accumulate', () => {

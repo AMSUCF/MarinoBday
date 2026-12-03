@@ -48,6 +48,25 @@ test('blur releases held keys', () => {
   assert.strictEqual(r.jumpPressed, false);
 });
 
+test('blur clears pending one-shots (skip, restart)', () => {
+  const s = I.create();
+  I.keydown(s, 'KeyN');
+  I.keydown(s, 'KeyR');
+  I.blur(s);
+  const r = I.sample(s);
+  assert.strictEqual(r.skip, false);
+  assert.strictEqual(r.restart, false);
+});
+
+test('isModified is true when ctrl, meta or alt is held, and false otherwise', () => {
+  assert.strictEqual(I.isModified({ ctrlKey: true }), true);
+  assert.strictEqual(I.isModified({ metaKey: true }), true);
+  assert.strictEqual(I.isModified({ altKey: true }), true);
+  assert.strictEqual(I.isModified({ shiftKey: true }), false);
+  assert.strictEqual(I.isModified({}), false);
+  assert.strictEqual(I.isModified(undefined), false);
+});
+
 test('KeyN, KeyR, KeyM, KeyF are one-shot', () => {
   for (const [code, key] of [['KeyN', 'skip'], ['KeyR', 'restart'], ['KeyM', 'mute'], ['KeyF', 'fullscreen']]) {
     const s = I.create();

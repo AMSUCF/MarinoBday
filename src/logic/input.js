@@ -41,6 +41,10 @@
       JUMP.indexOf(code) >= 0 || !!ONESHOT[code];
   }
 
-  TM.input = { create: create, keydown: keydown, keyup: keyup, blur: blur, sample: sample, handles: handles };
+  // True when a key event belongs to the browser (Ctrl+R, Cmd+L, Alt+Left) and
+  // must be neither blocked nor fed to the game.
+  function isModified(ev) { return !!(ev && (ev.ctrlKey || ev.metaKey || ev.altKey)); }
+
+  TM.input = { create: create, keydown: keydown, keyup: keyup, blur: blur, sample: sample, handles: handles, isModified: isModified };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
