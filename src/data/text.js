@@ -73,7 +73,23 @@
       placeJC: 'Place Jacques-Cartier',
       rueSaintPaul: 'Rue Saint-Paul',
       arret: 'ARRÊT',
-      roomsHeader: 'ROOMS'
+      roomsHeader: 'ROOMS',
+      // Scene 4: the conference room's schedule board; the emerita office.
+      scheduleHead: 'HORAIRE · SCHEDULE',
+      sortie: 'SORTIE',
+      mit: 'MIT, 1966',
+      freemium: 'FREEMIUM',
+      diploma: 'Confers Nothing',
+      uptime: 'Uptime: 60 years',
+      // Scene 5: Sainte-Catherine's street sign and shops; the journal page.
+      saintAndre: 'Saint-André',
+      cafe: 'Café Rebond',
+      disquaire: 'Disquaire 45',
+      headline: ['ON BEHALF', 'OF A HUMAN'],
+      footnotes: ['1 Ibid.', '2 Citation pending.', '3 Ribbit.', '4 Op. cit.', '5 See above.'],
+      marginNotes: ['cite?', 'see me', 'says who?'],
+      folio: 'Vol. 5 · p. 5',
+      fig: 'Fig. 1'
     }
   };
 

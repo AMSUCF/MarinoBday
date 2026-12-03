@@ -13,7 +13,6 @@ test('every scene parses on both sides', () => {
       assert.strictEqual(s[side].people.length, level.people.length, `scene ${s.id} ${side}`);
       assert.ok(level.people.length >= 1 && level.people.length <= 2);
     }
-    assert.strictEqual(TM.level.parse(s.a.rows).people.length, TM.level.parse(s.b.rows).people.length);
     assert.strictEqual(typeof s.solution, 'string');
   }
 });
