@@ -215,15 +215,20 @@
   }
 
   // Where a stroller's head is, for a line borrowed from B (the view shows
-  // it over them): the first one in view.
+  // it over them). The stroller is picked from where they all were at
+  // pickT (the game clock when the line began), so the line stays with one
+  // of them: the first then in view, or else the one nearest the middle.
+  function strollerX(p, t) { return ((p[0] + t * p[1]) % 760 + 760) % 760 - 60; }
   var AT = { x: 0, top: 134 };
-  function bystander(env) {
-    var t = env.t || 0, ox = D.shift(env.markX, 0.05);
+  function bystander(env, pickT) {
+    var t = env.t || 0, at = pickT === undefined ? t : pickT, pick = 0, best = Infinity;
     for (var i = 0; i < STROLLERS.length; i++) {
-      var p = STROLLERS[i], x = Math.round(ox + ((p[0] + t * p[1]) % 760 + 760) % 760 - 60);
-      if (x > 30 && x < 610) { AT.x = x; return AT; }
+      var x0 = strollerX(STROLLERS[i], at);
+      if (x0 > 30 && x0 < 610) { pick = i; break; }
+      if (Math.abs(x0 - 320) < best) { best = Math.abs(x0 - 320); pick = i; }
     }
-    return null;
+    AT.x = Math.round(D.shift(env.markX, 0.05) + strollerX(STROLLERS[pick], t));
+    return AT;
   }
 
   // The sun's light down the street.

@@ -198,7 +198,7 @@
       if (p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, true);
     }
     if (bbox) TM.ui.paintBubble(ctx, bbox, bo);
-    if (side === 'a' && game.phase === 'scene') borrowedLine(ctx, set, senv, game, scene, strip, bbox);
+    if (side === 'a' && game.phase === 'scene') borrowedLine(ctx, set, senv, game, scene, strip, time);
 
     if (strip.freeze > 0) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
     TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
@@ -207,20 +207,68 @@
   }
 
   // A crossing: once a scene, LINE.at seconds in, one of B's agents' lines
-  // shows in B's bot style over a bystander in A's backdrop (the set's
-  // bystander(env) gives where), for LINE.hold seconds. It runs on the
-  // scene's clock here, so the logic never knows; a speaker's own bubble
-  // keeps its place and the borrowed one waits out of its way.
+  // shows in B's bot style over a bystander in A's backdrop for LINE.hold
+  // seconds. It runs on the scene's clock here, so the logic never knows.
+  // The set's bystander(env, pickT) says where: it picks its figure from
+  // where things stood at LINE.at seconds (pickT, the game clock then), so
+  // the line stays with one figure. The bubble keeps clear of everything the
+  // strip already shows (the speaker's bubble, the captions, the label,
+  // Mark, the people waiting and the followers): centred over the bystander
+  // or off to one side with its tail still on them, and lifted above
+  // whatever is in the way with its tail drawn down to the head; where none
+  // of that is clear it waits.
+  var TAIL = 4;        // a bubble's tail, as TM.ui draws it
   var borrowO = { t: 0, bot: true, maxW: MAX_W, avoid: null, look: null };
-  function borrowedLine(ctx, set, senv, game, scene, strip, bbox) {
+  function borrowedLine(ctx, set, senv, game, scene, strip, time) {
     var L = TM.bleed.LINE, s = game.phaseT - L.at;
     if (!bleedNow.swappedBubble || !set || !set.bystander || s < 0 || s >= L.hold) return;
-    var at = set.bystander(senv);
+    var at = set.bystander(senv, Math.round((time - s) * 60) / 60);
     if (!at) return;
-    borrowO.t = s; borrowO.avoid = markBox(strip); borrowO.look = lookB(scene);
-    var box = TM.ui.bubbleBox(TM.bleed.lineFor(game.index), at.x, at.top - 2, borrowO);
-    if (bbox && TM.ui.overlaps(box, bbox)) return;
-    TM.ui.paintBubble(ctx, box, borrowO);
+    borrowO.t = s; borrowO.look = lookB(scene);
+    var text = TM.bleed.lineFor(game.index), head = at.top - 2, box = null, half = 0;
+    for (var k = 0; k < 3; k++) {
+      var y = head;
+      for (var lift = 0; lift < 3; lift++) {
+        box = TM.ui.bubbleBox(text, at.x + (k === 0 ? 0 : k === 1 ? -half : half), y, borrowO);
+        if (k === 0 && lift === 0) half = box.w / 2 - 8;
+        box.tx = Math.max(box.x + 3, Math.min(box.x + box.w - 4, Math.round(at.x)));
+        var top = blocker(box, strip);
+        if (top === null) {
+          TM.ui.paintBubble(ctx, box, borrowO);
+          var from = box.y + box.h + TAIL - 1;
+          if (head > from) TM.draw.rect(ctx, box.tx - 1, from, 2, head - from, borrowO.look.bot);
+          return;
+        }
+        if (top - 2 + TAIL >= y) break;   // lifting would not get it clear
+        y = top - 2 + TAIL;
+      }
+    }
+  }
+
+  function hits(b, x, y, w, h) { return b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y; }
+  // The highest top of whatever a box on strip A would cover: the bubble
+  // and captions drawn this frame, the label, Mark with his hat, the people
+  // waiting and the hatted followers. null when it covers nothing.
+  var probe = null, top = null;
+  function hit(x, y, w, h) { if (hits(probe, x, y, w, h) && (top === null || y < top)) top = y; }
+  function blocker(box, strip) {
+    var k, p, h, mk = strip.mark, mh = TM.figures.height('mark') + HAT_H + 2;
+    probe = box; top = null;
+    for (k = 0; k < used.length; k++) hit(used[k].x, used[k].y, used[k].w, used[k].h);
+    hit(0, 0, 80, 14);
+    hit(mk.x - 4, mk.y + mk.h - mh, mk.w + 8, mh);
+    for (k = 0; k < strip.people.length; k++) {
+      p = strip.people[k];
+      if (p.done) continue;
+      h = TM.figures.height(p.id);
+      hit(p.x - 8, p.y - h, 16, h);
+    }
+    for (k = 0; k < strip.crowd.length; k++) {
+      p = TM.strip.followerPos(strip, k);
+      h = TM.figures.height(strip.crowd[k]) + HAT_H;
+      hit(p.x - 8, p.y - h, 16, h);
+    }
+    return top;
   }
 
   // The boxes already taken this frame by the bubble and the name captions.

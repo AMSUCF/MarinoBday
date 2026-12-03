@@ -300,8 +300,9 @@
   // Crossings. env.bleed.pigSignInA: a round shop sign with the Journal's
   // upside-down pig on the brick building, right of its lettering.
   // env.bleed.themeSwap: a small banner in the other conference's colours,
-  // "Adapt | abilities", hung across Notre-Dame's front between the towers
-  // (in the far layer's haze).
+  // "Adapt | abilities", hung across Notre-Dame's front and right tower (in
+  // the far layer's haze), where the finale's photo frame (x 64-576) keeps
+  // it whole.
   function pigSign(ctx, ox) {
     var x = ox + 540, y = 46;
     R(ctx, x - 1, y - 10, 3, 2, DARK);
@@ -310,22 +311,27 @@
   var THEME = null;   // the banner's lines, wrapped once
   function themeBanner(ctx, ox) {
     if (!THEME) THEME = TM.font.wrap(P.theme, 56, 1);
-    var x = ox + 42, y = 60, w = 60, h = THEME.length * 9 + 5;
+    var x = ox + 70, y = 52, w = 60, h = THEME.length * 9 + 5;
     R(ctx, x, y, w, h, '#4a62a0');
     R(ctx, x, y, w, 1, '#e8a070'); R(ctx, x, y + h - 1, w, 1, '#e8a070');
     for (var k = 0; k < THEME.length; k++) centred(ctx, THEME[k], x + w / 2, y + 3 + k * 9, '#ffbcd8');
   }
 
   // Where a stroller's head is, for a line borrowed from B (the view shows
-  // it over them): the first one in view.
+  // it over them). The stroller is picked from where they all were at
+  // pickT (the game clock when the line began), so the line stays with one
+  // of them: the first then in view, or else the one nearest the middle.
+  function strollerX(p, t) { return ((p[0] + t * p[1]) % 760 + 760) % 760 - 60; }
   var AT = { x: 0, top: 136 };
-  function bystander(env) {
-    var t = env.t || 0, ox = D.shift(env.markX, 0.065);
+  function bystander(env, pickT) {
+    var t = env.t || 0, at = pickT === undefined ? t : pickT, pick = 0, best = Infinity;
     for (var i = 0; i < STROLLERS.length; i++) {
-      var p = STROLLERS[i], x = Math.round(ox + ((p[0] + t * p[1]) % 760 + 760) % 760 - 60);
-      if (x > 30 && x < 610) { AT.x = x; return AT; }
+      var x0 = strollerX(STROLLERS[i], at);
+      if (x0 > 30 && x0 < 610) { pick = i; break; }
+      if (Math.abs(x0 - 320) < best) { best = Math.abs(x0 - 320); pick = i; }
     }
-    return null;
+    AT.x = Math.round(D.shift(env.markX, 0.065) + strollerX(STROLLERS[pick], t));
+    return AT;
   }
 
   function motes(ctx, env) {

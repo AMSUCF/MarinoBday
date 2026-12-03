@@ -39,7 +39,7 @@
       if (!(index >= 0)) index = -1;
       key = String(index);
     }
-    if (!cache[key]) cache[key] = build(index, all || key === 'finale');
+    if (!cache[key]) cache[key] = Object.freeze(build(index, all || key === 'finale'));
     return cache[key];
   }
 
