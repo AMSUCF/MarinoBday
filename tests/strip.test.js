@@ -185,3 +185,11 @@ test('followers near the left wall are clamped to x >= 8', () => {
   for (let i = 0; i < 3; i++) assert.ok(TM.strip.followerPos(s, i).x >= 8);
   assert.strictEqual(TM.strip.followerPos(s, 2).x, 8);
 });
+
+test('a crowd of ten near the left wall spreads without piling up', () => {
+  const s = mk([[2, 'M']], [], null, Array.from({ length: 10 }, (_, i) => 'p' + i));
+  const xs = [];
+  for (let i = 0; i < 10; i++) xs.push(TM.strip.followerPos(s, i).x);
+  for (let i = 0; i < 10; i++) assert.ok(xs[i] >= 8, 'x=' + xs[i]);
+  for (let i = 1; i < 10; i++) assert.ok(xs[i] < xs[i - 1], xs.join(','));
+});
