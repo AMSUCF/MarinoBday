@@ -9,7 +9,8 @@
 
   var PAD_X = 4, LINE = 10, TAIL = 4, EDGE = 4, PER_S = 30;
   var SHUT = { flash: 0.12, fade: 2.2, dark: 2.75 };          // seconds into the outro
-  var FINALE = { fadeIn: 0.5, shot: 1.6, sweep: 2.3, birthday: 3.4, prompt: 4 };
+  // the replay prompt appears when the game starts listening for it
+  var FINALE = { fadeIn: 0.5, shot: 1.6, sweep: 2.3, birthday: 3.4, prompt: TM.game.FINALE_LOCK };
   var SWEEP_S = 1.3, BAND = 150, BAR_H = 14;
 
   var PAPER = '#fff8e8', INK = '#2a2430', SHADOW = '#000000';
@@ -80,8 +81,12 @@
   // A small round-cornered paper bubble (A) or a square bot panel (B). Letters
   // tick out at 30 a second; the bot panel keeps a blinking cursor.
   function bubble(ctx, text, x, y, o) {
+    paintBubble(ctx, bubbleBox(text, x, y, o), o);
+  }
+  // Paints a bubble already laid out by bubbleBox (with the same o).
+  function paintBubble(ctx, b, o) {
     o = o || {};
-    var b = bubbleBox(text, x, y, o), bot = !!o.bot, K = look(o.look);
+    var bot = !!o.bot, K = look(o.look);
     var fill = bot ? K.bot : PAPER, ink = bot ? K.sheet : INK;
     var tail = b.y + b.h <= b.ty - 2;
     alpha(ctx, 0.3, function () {
@@ -112,6 +117,9 @@
       if (left <= 0) break;
     }
     if (bot) {
+      // While letters are still coming (the loop stopped part-way through a
+      // line, so left < 0, or none has shown yet) the cursor stays lit, like
+      // a terminal typing; once the line is whole it blinks.
       var ticking = left < 0 || Math.floor((o.t || 0) * PER_S) < 1;
       if (ticking || Math.floor((o.t || 0) * 2.5) % 2 === 0) {
         if (cx + 4 > b.x + b.w - 1) { cx = b.x + PAD_X; cy += LINE; }
@@ -203,12 +211,45 @@
     darken(ctx, (s - SHUT.fade) / (SHUT.dark - SHUT.fade));
   }
 
-  // The Journal's dark bar along the bottom of the strip, its right end at
-  // `right`, with the reload button riding on that end.
+  // The reload arrow, drawn here rather than with the font's glyph so it
+  // reads as a circular arrow at 1x: an open ring with the arrowhead at the
+  // top of the gap, pointing clockwise. (x, y) is the top left of its 9x9.
+  var ICON = [
+    '.....#...',
+    '.....##..',
+    '..######.',
+    '.#...##..',
+    '#....#...',
+    '#.......#',
+    '#.......#',
+    '.#.....#.',
+    '..#####..'
+  ];
+  function reloadIcon(ctx, x, y, color) {
+    ctx.fillStyle = color;
+    for (var r = 0; r < ICON.length; r++) {
+      for (var c = 0; c < ICON[r].length; c++) {
+        if (ICON[r].charAt(c) !== '#') continue;
+        var run = 1;
+        while (ICON[r].charAt(c + run) === '#') run++;
+        ctx.fillRect(Math.round(x) + c, Math.round(y) + r, run, 1);
+        c += run - 1;
+      }
+    }
+  }
+  var ICON_W = 9, ICON_GAP = 3;
+  function buttonWidth() { return ICON_W + ICON_GAP + F().width(TM.text.reload, 1); }
+
+  // The Journal's dark bar along the bottom of the strip, from the left edge
+  // to `right`, with the reload button riding on its right end.
   function bar(ctx, right, K) {
-    var y = C.STRIP_H - BAR_H, txt = TM.text.reload, tw = F().width(txt, 1);
-    R(ctx, Math.min(0, right - C.W), y, Math.max(0, Math.min(C.W, right)), BAR_H, K.ink);
-    if (right > tw + 16) F().text(ctx, txt, right - tw - 8, y + 4, K.sheet, 1);
+    var y = C.STRIP_H - BAR_H, end = Math.max(0, Math.min(C.W, Math.round(right))), bw = buttonWidth();
+    R(ctx, 0, y, end, BAR_H, K.ink);
+    if (end >= bw + 16) {
+      var bx = end - bw - 8;
+      reloadIcon(ctx, bx, y + 2, K.sheet);
+      F().text(ctx, TM.text.reload, bx + ICON_W + ICON_GAP, y + 4, K.sheet, 1);
+    }
     return y;
   }
 
@@ -273,27 +314,29 @@
     ctx.restore();
   }
 
-  // B's graduation photo backdrop: a ruled Journal sheet hung behind the
-  // line-up, the riser the back row stands on (its top RISER px above the
-  // floor at y 144), and the banner. The view draws it before the line-up.
-  var RISER = 18;
+  // B's graduation stage in front of the masthead: two risers (the back row
+  // stands at RISER.back, the front row at RISER.front; the floor is y 144)
+  // in the strip's platform colours, and the banner hung from the masthead
+  // rule. The JOURNAL letters and the pig seal stay in view above them. The
+  // view draws it before the line-up.
+  var RISER = { front: 128, back: 112 };
   function stage(ctx, K) {
     K = look(K);
-    var x = 24, y = 36, w = C.W - 48, h = 108, top = 144 - RISER;
-    alpha(ctx, 0.3, function () { R(ctx, x + 3, y + 3, w, h, K.ink); });
-    R(ctx, x, y, w, h, K.sheet);
-    for (var ry = y + 10; ry < y + h - 4; ry += 9) R(ctx, x + 6, ry, w - 12, 1, K.rule);
-    R(ctx, x + 30, y + 4, 1, h - 8, K.link);
-    R(ctx, x, y + h - 3, w, 3, K.shade);
-    R(ctx, 84, top, C.W - 168, RISER, K.shade);
-    R(ctx, 84, top, C.W - 168, 2, K.rule);
-    for (var sx = 124; sx < C.W - 84; sx += 80) R(ctx, sx, top + 4, 1, RISER - 4, K.rule);
+    var T = TM.looks.tile(), floor = 144;
+    function step(x0, x1, top, face, lip) {
+      alpha(ctx, 0.35, function () { R(ctx, x0 + 3, top + 3, x1 - x0, floor - top - 3, T.shadow); });
+      R(ctx, x0, top, x1 - x0, floor - top, face);
+      R(ctx, x0, top, x1 - x0, 3, lip);
+      for (var sx = x0 + 40; sx < x1 - 8; sx += 80) R(ctx, sx, top + 5, 1, floor - top - 5, T.seam);
+    }
+    step(88, C.W - 88, RISER.back, T.solid, T.top);
+    step(112, C.W - 112, RISER.front, T.oneWay, T.oneTop);
     banner(ctx, K);
   }
 
   function banner(ctx, K) {
-    var txt = TM.text.posters.gradaition, w = F().width(txt, 2) + 28, x = Math.round(C.W / 2 - w / 2), y = 48;
-    R(ctx, x + 10, 36, 1, y - 36, K.ink); R(ctx, x + w - 11, 36, 1, y - 36, K.ink);
+    var txt = TM.text.posters.gradaition, w = F().width(txt, 2) + 28, x = Math.round(C.W / 2 - w / 2), y = 18;
+    R(ctx, x + 10, 4, 1, y - 4, K.ink); R(ctx, x + w - 11, 4, 1, y - 4, K.ink);
     R(ctx, x, y, w, 26, K.bot);
     R(ctx, x, y + 26, w, 2, K.ink);
     TM.draw.poly(ctx, [x, y + 26, x + 8, y + 26, x, y + 34], K.bot);
@@ -319,11 +362,11 @@
     inStrip(ctx, 'b', function () {
       if (t >= FINALE.sweep) sweepAt(ctx, t - FINALE.sweep, K);
       if (t >= FINALE.prompt) {
-        var y = C.STRIP_H - BAR_H + 4, rl = F().width(TM.text.reload, 1);
+        var y = C.STRIP_H - BAR_H + 4;
         F().text(ctx, TM.text.replay, 8, y, K.sheet, 1);
         if (Math.floor((t - FINALE.prompt) * 2) % 2 === 0) {
           var ps = TM.text.pressSpace;
-          F().text(ctx, ps, C.W - 8 - rl - 14 - F().width(ps, 1), y, STRAW, 1);
+          F().text(ctx, ps, C.W - 8 - buttonWidth() - 14 - F().width(ps, 1), y, STRAW, 1);
         }
       }
     });
@@ -343,9 +386,11 @@
   }
 
   TM.ui = {
-    label: label, caption: caption, captionBox: captionBox, overlaps: overlaps, bubbleBox: bubbleBox, bubble: bubble, gapCard: gapCard,
+    label: label, caption: caption, captionBox: captionBox, overlaps: overlaps,
+    bubbleBox: bubbleBox, bubble: bubble, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
     shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage,
-    FINALE: FINALE, SCENE_FADE: 0.5, RISER: RISER
+    FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER,
+    SWEEP: { seconds: SWEEP_S, band: BAND, barH: BAR_H }
   };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

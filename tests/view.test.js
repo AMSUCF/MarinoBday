@@ -35,12 +35,12 @@ test('a speaker shows a bubble instead of a name caption; followers keep a faded
   const g = TM.game.create(TM.scenes);
   TM.game.startAt(g, 0);
   const first = TM.scenes[0].a.people[0].id;
-  const bubbles = spy('bubble', () => {
+  const bubbles = spy('paintBubble', () => {
     const caps = spy('caption', () => TM.view.draw(fakeCtx(), g, { time: 0.5 }));
     assert.ok(!caps.some(c => c[1] === TM.cast[first].name), 'no caption while speaking');
   });
-  assert.strictEqual(bubbles.filter(b => !b[4].bot)[0][1], TM.scenes[0].a.people[0].greet);
-  assert.strictEqual(bubbles.filter(b => b[4].bot)[0][1], TM.scenes[0].b.people[0].greet);
+  assert.strictEqual(bubbles.filter(b => !b[2].bot)[0][1].lines.join(' '), TM.scenes[0].a.people[0].greet);
+  assert.strictEqual(bubbles.filter(b => b[2].bot)[0][1].lines.join(' '), TM.scenes[0].b.people[0].greet);
   // once the line is gone the caption is back at full strength
   g.says.a = null;
   let caps = spy('caption', () => TM.view.draw(fakeCtx(), g, { time: 0.5 }));
@@ -91,4 +91,39 @@ test('the finale draws its photo line-ups for a minute and more', () => {
     assert.strictEqual(fin[0][1], s);
     assert.deepStrictEqual(seen.slice().sort(), g.photo.a.concat(g.photo.b).sort());
   }
+});
+
+// Where the finale puts everyone: [{ id, x, y }] for A, then for B.
+function finalePlaces(seconds) {
+  const g = TM.game.create(TM.scenes);
+  TM.game.atFinale(g, seconds);
+  const seen = [], orig = TM.figures.draw;
+  TM.figures.draw = function (ctx, id, x, y) { seen.push({ id, x, y }); return orig.apply(this, arguments); };
+  try { TM.view.draw(fakeCtx(), g, { time: seconds }); } finally { TM.figures.draw = orig; }
+  return { a: seen.slice(0, g.photo.a.length), b: seen.slice(g.photo.a.length), g };
+}
+
+test('A\'s group photo keeps the four of the hat-stall photo together and clear of the signs', () => {
+  const { a } = finalePlaces(60);
+  assert.deepStrictEqual(a.slice(0, 4).map(p => p.id), ['alex', 'mark', 'john', 'hartmut']);
+  const four = a.slice(0, 4).map(p => p.x);
+  assert.ok(Math.max(...four) - Math.min(...four) <= 60, 'the four stand together');
+  assert.ok(four.every((x, i) => i === 0 || x > four[i - 1]), 'in photo order, left to right');
+  assert.ok((Math.min(...four) + Math.max(...four)) / 2 < C.W / 2, 'left of centre');
+  // a7 at rest: the ARRÊT sign spans x 103-139, the Rue Saint-Paul sign x 226-292,
+  // both at head height; a hatted head is 16 px wide
+  for (const p of a) {
+    for (const [l, r] of [[103, 139], [226, 292]]) assert.ok(p.x + 8 <= l || p.x - 8 >= r, `${p.id} at ${p.x} covers a sign`);
+    assert.ok(p.x - 8 >= TM.ui.FINALE_FRAME.x + 4 && p.x + 8 <= TM.ui.FINALE_FRAME.x + TM.ui.FINALE_FRAME.w - 4, `${p.id} inside the photo`);
+    const top = p.y - TM.figures.height(p.id) - 10;
+    assert.ok(top >= TM.ui.FINALE_FRAME.y + 4 && p.y <= TM.ui.FINALE_FRAME.y + TM.ui.FINALE_FRAME.h - TM.ui.FINALE_FRAME.bottom, `${p.id} inside the photo`);
+  }
+});
+
+test('B\'s class photo stands everyone on the stage, Mark front and centre', () => {
+  const { b } = finalePlaces(60);
+  const mark = b.find(p => p.id === 'mark');
+  assert.strictEqual(mark.x, C.W / 2);
+  for (const p of b) assert.ok(p.y < 144, `${p.id} is up on the stage`);
+  assert.ok(Math.max(...b.map(p => p.y)) === mark.y, 'Mark in the front row');
 });

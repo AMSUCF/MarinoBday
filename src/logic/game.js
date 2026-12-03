@@ -203,7 +203,7 @@
 
   TM.game = {
     create: create, step: step, startAt: startAt, atOutro: atOutro, atFinale: atFinale,
-    lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK
+    lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK, NEAR: NEAR
   };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

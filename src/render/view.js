@@ -137,7 +137,7 @@
     for (i = 0; i < strip.people.length; i++) {
       p = strip.people[i];
       if (p.done) continue; // now in the crowd behind Mark
-      var near = Math.abs(p.x - mx) < 70;
+      var near = Math.abs(p.x - mx) < TM.game.NEAR;
       var pose = p.patrol ? 'walk' : (near || p.id === speaking) ? 'talk' : 'idle';
       var facing = p.patrol ? p.dir : (mx < p.x ? -1 : 1);
       TM.figures.draw(ctx, p.id, p.x, p.y, { pose: pose, t: time, facing: facing, lookAtX: mx });
@@ -165,31 +165,44 @@
 
     // Name captions: hidden while that person speaks; at half strength once
     // they follow Mark, and then only where they overlap nothing else.
-    var who = says && whereIs(strip, side, says.id), bo = null, used = [];
+    var who = says && whereIs(strip, side, says.id), bo = null, bbox = null;
+    used.length = 0;
     if (who) {
       // in a frozen ending the line shows whole
       bo = { t: frozen ? Math.max(says.t, 60) : says.t, bot: side === 'b', maxW: MAX_W, avoid: markBox(strip), look: side === 'b' ? lookB(scene) : null };
-      used.push(TM.ui.bubbleBox(says.text, who.x, who.top - 2, bo));
+      bbox = TM.ui.bubbleBox(says.text, who.x, who.top - 2, bo);
+      used.push(bbox);
     }
     var ink = (set && set.caption) || INK, sh = set && set.captionShadow;
-    [false, true].forEach(function (faded) {
-      for (var j = 0; j < strip.people.length; j++) {
-        var q = strip.people[j];
-        if (q.id === speaking || q.done !== faded) continue;
-        var at = whereIs(strip, side, q.id);
-        if (!at) continue;
-        var box = TM.ui.captionBox(nameOf(q.id), at.x, at.top - 12);
-        if (faded && used.some(function (u) { return TM.ui.overlaps(box, u); })) continue;
-        used.push(box);
-        TM.ui.caption(ctx, nameOf(q.id), at.x, at.top - 12, ink, sh, faded ? 0.5 : 1);
-      }
-    });
-    if (who) TM.ui.bubble(ctx, says.text, who.x, who.top - 2, bo);
+    for (i = 0; i < strip.people.length; i++) {
+      p = strip.people[i];
+      if (!p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, false);
+    }
+    for (i = 0; i < strip.people.length; i++) {
+      p = strip.people[i];
+      if (p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, true);
+    }
+    if (bbox) TM.ui.paintBubble(ctx, bbox, bo);
 
     if (strip.freeze > 0) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
     TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, (set && set.label) || LOOK[side].label);
     if (after) after();
     ctx.restore();
+  }
+
+  // The boxes already taken this frame by the bubble and the name captions.
+  var used = [];
+  // A name over a person's head; a faded one (a follower's) is left out
+  // where it would overlap something already drawn.
+  function nameCaption(ctx, strip, side, id, ink, shadow, faded) {
+    var at = whereIs(strip, side, id);
+    if (!at) return;
+    var box = TM.ui.captionBox(nameOf(id), at.x, at.top - 12);
+    if (faded) {
+      for (var k = 0; k < used.length; k++) if (TM.ui.overlaps(box, used[k])) return;
+    }
+    used.push(box);
+    TM.ui.caption(ctx, nameOf(id), at.x, at.top - 12, ink, shadow, faded ? 0.5 : 1);
   }
 
   // A set's backdrop for the title or finale, clipped to its strip.
@@ -228,36 +241,52 @@
     TM.ui.title(ctx, env.time);
   }
 
-  // The group photos: one line along the floor, everyone turned toward the
-  // middle; staggered in two rows if the line would not fit.
-  function lineup(ctx, ids, side, t) {
-    var n = ids.length, gap = side === 'a' ? 46 : 52, rows = (n - 1) * gap > 580 ? 2 : 1;
-    var places = side === 'b' ? classPhoto(ids) : ids.map(function (id, i) {
-      var back = rows === 2 && i % 2 === 1;
-      return { id: id, x: Math.round(C.W / 2 + (i - (n - 1) / 2) * (rows === 2 ? gap / 2 : gap)), y: FINALE_FEET - (back ? 8 : 0) };
-    });
-    for (var i = 0; i < places.length; i++) {
-      var q = places[i], id = q.id;
-      TM.figures.draw(ctx, id, q.x, q.y, {
-        pose: side === 'a' ? 'react' : 'idle', t: t + i * 0.37, facing: q.x < C.W / 2 ? 1 : -1, lookAtX: C.W / 2,
-        hat: side === 'a' || id === 'mark', done: side === 'a' && id !== 'mark'
-      });
+  // A's group photo in the Chinatown set at rest. The four of the hat-stall
+  // photo (Alex, Mark, John, Hartmut) stand shoulder to shoulder in the gap
+  // between the ARRÊT sign (x 103-139) and the Rue Saint-Paul sign (x
+  // 226-292), the other six spread out right of the chapel, so no head hides
+  // a sign. Everyone turns toward the middle of their group.
+  var PHOTO_A_X = [155, 173, 191, 209, 316, 358, 400, 442, 484, 526];
+  function groupPhoto(ids) {
+    var n = ids.length, gap = Math.min(46, 460 / Math.max(1, n - 1)), out = [];
+    for (var i = 0; i < n; i++) {
+      var x = n === PHOTO_A_X.length ? PHOTO_A_X[i] : Math.round(C.W / 2 + (i - (n - 1) / 2) * gap);
+      var mid = n === PHOTO_A_X.length ? (i < 4 ? 182 : 421) : C.W / 2;
+      out.push({ id: ids[i], x: x, y: FINALE_FEET, facing: x < mid ? 1 : -1 });
     }
+    return out;
   }
 
-  // B's class photo on the riser: the four shortest agents in front with
-  // Mark in the middle, the other six on the riser behind, staggered between
-  // them. Back row first, so the front row stands in front of it.
+  // B's class photo on the stage: the four shortest agents on the front
+  // riser with Mark in the middle, the other six on the back riser,
+  // staggered between them. Back row first, so the front row stands before it.
   function classPhoto(ids) {
     var others = ids.filter(function (id) { return id !== 'mark'; });
     var short = others.slice().sort(function (p, q) { return TM.figures.height(p) - TM.figures.height(q); }).slice(0, 4);
     var front = others.filter(function (id) { return short.indexOf(id) >= 0; });
     var back = others.filter(function (id) { return short.indexOf(id) < 0; });
-    front.splice(Math.floor(front.length / 2), 0, 'mark');
+    if (ids.indexOf('mark') >= 0) front.splice(Math.floor(front.length / 2), 0, 'mark');
     var out = [], step = 80;
-    back.forEach(function (id, i) { out.push({ id: id, x: C.W / 2 + Math.round((i - (back.length - 1) / 2) * step), y: FINALE_FEET - TM.ui.RISER }); });
-    front.forEach(function (id, i) { out.push({ id: id, x: C.W / 2 + Math.round((i - (front.length - 1) / 2) * step), y: FINALE_FEET }); });
+    function row(list, y) {
+      list.forEach(function (id, i) {
+        var x = C.W / 2 + Math.round((i - (list.length - 1) / 2) * step);
+        out.push({ id: id, x: x, y: y, facing: x < C.W / 2 ? 1 : -1 });
+      });
+    }
+    row(back, TM.ui.RISER.back);
+    row(front, TM.ui.RISER.front);
     return out;
+  }
+
+  function lineup(ctx, ids, side, t) {
+    var places = side === 'b' ? classPhoto(ids) : groupPhoto(ids);
+    for (var i = 0; i < places.length; i++) {
+      var q = places[i], id = q.id;
+      TM.figures.draw(ctx, id, q.x, q.y, {
+        pose: side === 'a' ? 'react' : 'idle', t: t + i * 0.37, facing: q.facing, lookAtX: C.W / 2,
+        hat: side === 'a' || id === 'mark', done: side === 'a' && id !== 'mark'
+      });
+    }
   }
 
   function drawFinale(ctx, game, env) {

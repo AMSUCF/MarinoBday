@@ -10,9 +10,9 @@
     replay: 'Is a "Long Playthrough" Still a Replay?',
     pressSpace: 'press space',
     controls: 'arrows or A/D to move · space to jump',
-    // The scene endings and the finale: B's reload button and the
-    // filename under A's group photo.
-    reload: '⟳ Reload',
+    // The scene endings and the finale: the word on B's reload button (its
+    // arrow is drawn by TM.ui.reloadIcon) and the filename under A's group photo.
+    reload: 'Reload',
     finaleCaption: 'IMG_20180816_143112.jpg',
 
     // Memory B's news ticker: the Journal's running jokes mixed with the program.

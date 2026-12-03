@@ -115,10 +115,45 @@ test('the scene-end overlays stay in their strip and end dark', () => {
   assert.ok(s.rects.some(r => r.w === C.W && r.h === C.STRIP_H && /^#f/i.test(r.c) && r.a > 0.5));
 });
 
-test('scene captions are phone-style filenames on side A', () => {
+test('every scene has a phone-style filename caption on side A', () => {
   for (const s of TM.scenes) {
-    if (s.a.caption === undefined) continue;   // a scene still being written
+    assert.strictEqual(typeof s.a.caption, 'string', `scene ${s.id} has no a.caption`);
     assert.match(s.a.caption, /^(MV)?IMG_2018\d{4}_\d{6}(_\d+)?\.jpg$/, `scene ${s.id}`);
   }
   assert.match(TM.text.finaleCaption, /^IMG_2018\d{4}_\d{6}\.jpg$/);
+});
+
+test('the reload bar runs from the left edge to its moving end, its button inside it', () => {
+  const K = TM.looks.paper, S = TM.ui.SWEEP, barY = C.STRIP_H - S.barH;
+  for (const p of [0.1, 0.2, 0.3]) {
+    const { ctx, rects } = recCtx();
+    TM.ui.reloadSweep(ctx, p);
+    const end = Math.min(C.W, (C.W + S.band) * Math.min(1, p * C.OUTRO / S.seconds));
+    const bar = rects.find(r => r.y === barY && r.h === S.barH && r.c === K.ink);
+    assert.ok(bar, `bar drawn at p ${p}`);
+    assert.strictEqual(bar.x, 0);
+    assert.ok(Math.abs(bar.x + bar.w - end) <= 1, `bar ends at ${bar.x + bar.w}, expected ${end}`);
+    const marks = rects.filter(r => r.y >= barY && r.c === K.sheet);
+    assert.ok(marks.length > 20, 'icon and word drawn');
+    for (const m of marks) assert.ok(m.x >= 0 && m.x + m.w <= bar.x + bar.w, `button pixel ${JSON.stringify(m)} off the bar`);
+  }
+});
+
+test('the reload icon is a 9 px ring with a gap and an arrowhead, in one colour', () => {
+  const { ctx, rects } = recCtx();
+  TM.ui.reloadIcon(ctx, 100, 50, '#123456');
+  assert.ok(rects.length > 0);
+  const lit = new Set();
+  for (const r of rects) {
+    assert.strictEqual(r.c, '#123456');
+    for (let x = r.x; x < r.x + r.w; x++) for (let y = r.y; y < r.y + r.h; y++) lit.add((x - 100) + ',' + (y - 50));
+  }
+  for (const k of lit) {
+    const [x, y] = k.split(',').map(Number);
+    assert.ok(x >= 0 && x < 9 && y >= 0 && y < 9, `pixel ${k} outside 9x9`);
+  }
+  // closed at the bottom and left, open on the right just under the arrowhead
+  assert.ok(lit.has('4,8') && lit.has('0,5'));
+  assert.ok(!lit.has('8,3') && !lit.has('7,3'));
+  assert.ok(lit.size >= 24 && lit.size <= 40, `${lit.size} pixels`);
 });
