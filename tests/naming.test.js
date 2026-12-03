@@ -1,8 +1,14 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const path = require('path');
 const root = path.join(__dirname, '..');
-const banned = new RegExp('\b(' + ['fa' + 'ke', 're' + 'al'].join('|') + ')\b', 'i');
-const skip = new Set(['node_modules', 'docs', 'real', '.superpowers', '.git']);
+const banned = new RegExp('\\b(' + ['fa' + 'ke', 're' + 'al'].join('|') + ')\\b', 'i');
+test('the banned-word pattern matches whole words only', () => {
+  assert.ok(banned.test('a ' + 're' + 'al' + ' b'));
+  assert.ok(banned.test('The Fa' + 'ke one'));
+  assert.ok(!banned.test('re' + 'ally'));
+  assert.ok(!banned.test('Fa' + 'kery'));
+});
+const skip = new Set(['node_modules', 'docs', 're' + 'al', '.superpowers', '.git']);
 function walk(p, out) {
   if (!fs.existsSync(p)) return out;
   const st = fs.statSync(p);
