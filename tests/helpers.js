@@ -7,6 +7,7 @@ const SRC_FILES = [
   'src/logic/scale.js',
   'src/logic/level.js',
   'src/logic/physics.js',
+  'src/logic/strip.js',
 ];
 
 function loadAll() {
