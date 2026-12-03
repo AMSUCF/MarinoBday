@@ -8,6 +8,7 @@ const SRC_FILES = [
   'src/logic/level.js',
   'src/logic/physics.js',
   'src/logic/strip.js',
+  'src/logic/game.js',
 ];
 
 function loadAll() {
@@ -28,4 +29,29 @@ function fakeCtx() {
   });
 }
 
-module.exports = { loadAll, fakeCtx };
+// Script tokens: letters then a frame count. R right, L left, J jump pressed on
+// the token's first frame, _ nothing. "RJ1" is one frame of right with jump.
+function parseScript(str) {
+  const out = [];
+  for (const tok of str.trim().split(/\s+/).filter(Boolean)) {
+    const m = /^([RLJ_]+)(\d+)$/.exec(tok);
+    if (!m) throw new Error('bad script token: ' + tok);
+    const n = parseInt(m[2], 10);
+    for (let i = 0; i < n; i++) {
+      out.push({
+        left: m[1].includes('L'), right: m[1].includes('R'),
+        jumpPressed: i === 0 && m[1].includes('J'), skip: false, restart: false,
+      });
+    }
+  }
+  return out;
+}
+
+function runScript(game, str) {
+  const TM = loadAll();
+  const events = [];
+  for (const input of parseScript(str)) events.push(...TM.game.step(game, input, TM.C.DT));
+  return events;
+}
+
+module.exports = { SRC_FILES, loadAll, fakeCtx, parseScript, runScript };
