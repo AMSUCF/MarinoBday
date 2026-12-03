@@ -4,6 +4,7 @@
   // music build on; both schedule at now() + (t0 || 0) seconds.
   var MASTER_GAIN = 0.5;
   var FLOOR = 0.0001;       // exponential ramps cannot reach 0
+  var level = 1;           // scales every voice while an effect plays quietly
   var ctx = null, master = null, bus = null, noiseBuf = null, muted = false;
 
   function init(Cls) {
@@ -64,6 +65,7 @@
   // Gain node with a short attack, a hold, then an exponential release. Returns
   // { input, end } where end is the time the voice has fully died away.
   function envelope(t, dur, peak, attack, release, pan) {
+    peak *= level;
     var g = ctx.createGain();
     var a = Math.min(attack, dur);
     var p = clamp(peak, FLOOR, 1);
@@ -138,6 +140,7 @@
   TM.audio.setMuted = setMuted;
   TM.audio.muted = isMuted;
   TM.audio.now = now;
+  TM.audio.setLevel = function (v) { level = v > 0 ? Math.min(1, v) : 1; };
   TM.audio.tone = tone;
   TM.audio.noise = noise;
   if (typeof module !== 'undefined') module.exports = TM;

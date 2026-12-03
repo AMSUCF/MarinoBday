@@ -11,6 +11,15 @@
     return { steps: steps, acc: acc };
   }
 
-  TM.loop = { advance: advance };
+  // Runs fn; if it throws, hands the error to onError and returns true, so one
+  // bad frame cannot stop the show.
+  function guard(fn, onError) {
+    try { fn(); return false; } catch (e) {
+      try { if (onError) onError(e); } catch (e2) { /* nothing more to do */ }
+      return true;
+    }
+  }
+
+  TM.loop = { advance: advance, guard: guard };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

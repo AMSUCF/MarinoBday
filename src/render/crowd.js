@@ -9,14 +9,18 @@
   var HAIR = ['#3a2a22', '#8a5a30', '#d8c08a', '#9a9a98', '#1f1a1a', '#b0442e', '#5a3a28'];
   var SHIRT = ['#c0504d', '#4f7fb8', '#e8e0d0', '#6a8f4e', '#8a5aa0', '#d89a3a', '#3f4a5a', '#d06a8a'];
   var INK = '#1a1416', GLASS = '#e8a83a', FOAM = '#fff4d8', GLASS_W = '#cfe3ea';
-  var SEAT = 15, TOAST = 7.3;
+  var SEAT = 15, TOAST = 7.3, TOAST_LEN = 1.3;   // a toast every 7.3 s, glasses up for the last 1.3 s
+  // The sets that show the table (scenes 1 A, 6 A, 7 B).
+  var TABLE_SETS = { a1: true, a6: true, b7: true };
+  // How many toasts have begun by time t: the count rises as the glasses go up.
+  function toastsBegun(t) { return t > 0 ? Math.floor((t + TOAST_LEN) / TOAST + 1e-9) : 0; }
 
   function pick(list, i, k) { return list[(i * k + 3) % list.length]; }
 
   function seated(ctx, cx, y, i, t) {
     var R = TM.draw.rect, skin = pick(SKIN, i, 3), hair = pick(HAIR, i, 5), shirt = pick(SHIRT, i, 3);
     var style = (i * 7 + 1) % 4;
-    var toast = (t % TOAST) > TOAST - 1.3;
+    var toast = (t % TOAST) > TOAST - TOAST_LEN;
     var sip = !toast && Math.floor(t / 2.9 + i * 0.83) % 4 === 0;
     var talk = !toast && Math.floor(t / 1.7 + i * 1.31) % 3 === 0 && Math.sin(t * 9 + i) > 0;
     var look = toast ? 0 : (Math.sin(t * 0.7 + i * 1.9) > 0.35 ? 1 : Math.sin(t * 0.7 + i * 1.9) < -0.35 ? -1 : 0);
@@ -84,6 +88,6 @@
     for (i = 0; i + 1 < n; i += 2) backOf(ctx, Math.round(x + 15 + i * SEAT), Math.round(y + 4), i + 11);
   }
 
-  TM.crowd = { draw: draw };
+  TM.crowd = { draw: draw, toastsBegun: toastsBegun, TOAST: TOAST, TOAST_LEN: TOAST_LEN, tableSets: TABLE_SETS };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

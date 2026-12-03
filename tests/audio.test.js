@@ -224,3 +224,16 @@ test('shouldStep follows actual movement on the ground, not input', () => {
   assert.strictEqual(A.shouldStep(null, 11.5, true, false), false, 'no previous position');
   assert.strictEqual(A.shouldStep(10, 200, true, false), false, 'a respawn is not a step');
 });
+
+test('sfx with a vol plays quieter than the same effect without, and the level resets', () => {
+  const peak = (opt) => {
+    const stub = stubAudio();
+    const A = loadAll().audio;
+    A.init(stub.Cls);
+    A.sfx('clink', opt);
+    return Math.max(...stub.nodes.filter(n => n.kind === 'gain').slice(1).flatMap(g => g.gain.calls.map(c => c.v)));
+  };
+  const loud = peak({ side: 'a' }), quiet = peak({ side: 'a', vol: 0.25 });
+  assert.ok(quiet > 0 && quiet < loud * 0.5, quiet + ' vs ' + loud);
+  assert.ok(Math.abs(peak({ side: 'a', vol: 0 }) - loud) < 1e-9, 'vol 0 or missing means normal');
+});

@@ -1,7 +1,8 @@
 (function (root) { var TM = root.TM = root.TM || {};
   var C = TM.C;
   var EPS = 1e-9;
-  var FINALE_LOCK = 4;
+  var FINALE_LOCK = 18;   // seconds before the finale takes a jump: the line and the tune play out
+  var TITLE_LOCK = 1.0;   // the title ignores jump this long after a reload, so a double tap cannot start scene 1
   var LETTERS_PER_S = 30;
   var NEAR = 70;   // how close Mark comes before a quiet person greets him
 
@@ -13,7 +14,7 @@
 
   function create(scenes) {
     return {
-      scenes: scenes, phase: 'title', index: 0, a: null, b: null,
+      scenes: scenes, phase: 'title', titleLock: 0, index: 0, a: null, b: null,
       t: 0, phaseT: 0, assist: false, crowdA: [], crowdB: [],
       says: { a: null, b: null }, greeted: { a: {}, b: {} }, photo: null
     };
@@ -111,7 +112,8 @@
     game.t += dt;
 
     if (game.phase === 'title') {
-      if (input.jumpPressed) startScene(game, 0, events);
+      game.phaseT += dt;
+      if (input.jumpPressed && game.phaseT >= game.titleLock - EPS) startScene(game, 0, events);
       return events;
     }
 
@@ -157,6 +159,7 @@
       if (game.phaseT >= FINALE_LOCK - EPS && input.jumpPressed) {
         game.phase = 'title';
         game.phaseT = 0;
+        game.titleLock = TITLE_LOCK;
         game.index = 0;
         game.a = null; game.b = null;
         game.assist = false;
@@ -203,7 +206,7 @@
 
   TM.game = {
     create: create, step: step, startAt: startAt, atOutro: atOutro, atFinale: atFinale,
-    lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK, NEAR: NEAR
+    lineTime: lineTime, letters: letters, FINALE_LOCK: FINALE_LOCK, TITLE_LOCK: TITLE_LOCK, NEAR: NEAR
   };
   if (typeof module !== 'undefined') module.exports = TM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

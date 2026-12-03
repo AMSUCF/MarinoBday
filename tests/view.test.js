@@ -155,3 +155,26 @@ test('B\'s class photo stands everyone on the stage, Mark front and centre', () 
   for (const p of b) assert.ok(p.y < 144, `${p.id} is up on the stage`);
   assert.ok(Math.max(...b.map(p => p.y)) === mark.y, 'Mark in the front row');
 });
+
+test('no gap card is drawn during the scene-end outro, even for a frozen Mark', () => {
+  const g = TM.game.create(TM.scenes);
+  TM.game.startAt(g, 1);
+  g.a.freeze = C.GAP_FREEZE / 2;
+  g.b.freeze = C.GAP_FREEZE / 2;
+  TM.game.step(g, Object.assign({}, IDLE, { skip: true }), C.DT);
+  assert.strictEqual(g.phase, 'outro');
+  g.a.freeze = g.b.freeze = C.GAP_FREEZE / 2;
+  const cards = spy('gapCard', () => TM.view.draw(fakeCtx(), g, { time: 1 }));
+  assert.strictEqual(cards.length, 0);
+});
+
+test('the toast count rises once every 7.3 s, as the glasses go up', () => {
+  const K = TM.crowd;
+  assert.strictEqual(K.toastsBegun(0), 0);
+  assert.strictEqual(K.toastsBegun(5.99), 0);
+  assert.strictEqual(K.toastsBegun(6.0), 1);
+  assert.strictEqual(K.toastsBegun(7.29), 1);
+  assert.strictEqual(K.toastsBegun(6.0 + 7.3), 2);
+  assert.strictEqual(K.toastsBegun(6.0 + 7.3 * 5), 6);
+  assert.deepStrictEqual(Object.keys(K.tableSets).sort(), ['a1', 'a6', 'b7']);
+});

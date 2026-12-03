@@ -247,6 +247,7 @@
     label: { paper: '#2A1E24', corp: '#1d2a36', term: '#e0cfa6' },
     caption: { paper: '#2A1E24', corp: '#1d2a36', term: '#efe3c4' },
     captionShadow: { paper: '#FCEEF2', corp: '#eef3f6', term: '#1c120a' },
+    captionPlate: { paper: '', corp: '', term: '#1c120a' },
     greet: '#5A3DA6',
     tile: TM.looks.tile('term'),
     palette: function (look) { return TM.looks.extend(look, EXTRAS); },

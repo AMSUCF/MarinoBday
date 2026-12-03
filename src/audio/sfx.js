@@ -83,7 +83,9 @@
     if (!fx) return;
     var side = o && o.side;
     var pitch = o && o.pitch > 0 ? o.pitch : 1;
-    fx(PAN[side] || 0, pitch);
+    // o.vol (0-1) plays the effect quieter than its usual level.
+    A.setLevel(o && o.vol);
+    try { fx(PAN[side] || 0, pitch); } finally { A.setLevel(1); }
   }
 
   // Maps the events of one game step to effects.

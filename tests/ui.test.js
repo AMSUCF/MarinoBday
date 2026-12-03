@@ -53,10 +53,12 @@ test('a bubble sits above its speaker, and shifts sideways off Mark', () => {
   assert.strictEqual(s.y, b.y, 'moved sideways, not up or down');
 });
 
+const bubble = (ctx, text, x, y, o) => TM.ui.paintBubble(ctx, TM.ui.bubbleBox(text, x, y, o), o);
+
 test('a bubble draws only inside its strip, letters ticking out at 30 per second', () => {
   const count = (t, bot) => {
     const { ctx, rects } = recCtx();
-    TM.ui.bubble(ctx, 'Prove you are not a human.', 630, 2, { t, bot, maxW: 150 });
+    bubble(ctx, 'Prove you are not a human.', 630, 2, { t, bot, maxW: 150 });
     for (const r of rects) {
       assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= C.W && r.y + r.h <= C.STRIP_H, JSON.stringify(r));
     }
@@ -83,8 +85,8 @@ test('every ui function draws at p = 0, 0.5 and 1 without throwing', () => {
   for (const p of [0, 0.5, 1]) {
     TM.ui.label(ctx, 'MEMORY A', 6, 6, '#fff');
     TM.ui.caption(ctx, 'John', 320, 40, '#fff', '#000', 0.5);
-    TM.ui.bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: false, maxW: 150 });
-    TM.ui.bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: true, maxW: 150 });
+    bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: false, maxW: 150 });
+    bubble(ctx, 'Hello', 320, 80, { t: p * 2, bot: true, maxW: 150 });
     TM.ui.gapCard(ctx, p);
     TM.ui.shutter(ctx, p, 'IMG_20180816_150220.jpg');
     TM.ui.shutter(ctx, p);

@@ -261,8 +261,6 @@
     for (var i = 0; i < T; i++) k.p(tx0 + bw - 2 - Math.round(i * (bw - 2) / T), ty + i, c);
   }
 
-  function blink3(t, p) { return Math.floor(t / p) % 2 === 0; }
-
   var PEOPLE = {
     mark: {
       legH: 8, torsoH: 10, bw: 8, hairUp: 1,

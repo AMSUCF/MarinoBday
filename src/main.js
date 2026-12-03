@@ -90,19 +90,29 @@
     if (p && p.catch) p.catch(function () {});
   }
 
-  // Browsers only start audio after a key press, so it is created on the first one.
+  // Browsers only start audio after a key press or click, so it is created on the first one.
   var audioStarted = false;
-  window.addEventListener('keydown', function (ev) {
-    if (TM.input.isModified(ev)) return;   // Ctrl+R and friends belong to the browser
-    if (TM.input.handles(ev.code)) ev.preventDefault();
+  function wakeAudio() {
     if (!audioStarted) {
       audioStarted = true;
       TM.audio.init(window.AudioContext || window.webkitAudioContext);
       TM.audio.music(tuneFor());
     }
     TM.audio.resume();
-    TM.input.keydown(input, ev.code);
+  }
+  // F and M act here, in the key handler: full screen needs a user gesture in
+  // stricter browsers, and a held key must not toggle twice.
+  window.addEventListener('keydown', function (ev) {
+    if (TM.input.isModified(ev)) return;   // Ctrl+R and friends belong to the browser
+    if (TM.input.handles(ev.code)) ev.preventDefault();
+    wakeAudio();
+    if (!ev.repeat && !input.held[ev.code]) {
+      if (ev.code === 'KeyF') toggleFullscreen();
+      else if (ev.code === 'KeyM') TM.audio.setMuted(!TM.audio.muted());
+    }
+    TM.input.keydown(input, ev.code, ev.shiftKey);
   });
+  window.addEventListener('mousedown', wakeAudio);
   window.addEventListener('keyup', function (ev) {
     // Releases are always fed through so a key held before Ctrl cannot stick.
     if (!TM.input.isModified(ev) && TM.input.handles(ev.code)) ev.preventDefault();
@@ -154,6 +164,22 @@
     if (before < F.sweep && now >= F.sweep) TM.audio.sfx('reload', { side: 'b' });
   }
 
+  // The background table: a clink at each toast on the side that shows it, and
+  // in scene 6 a very quiet murmur every 5 s, all timed by the scene's clock.
+  var MURMUR_EVERY = 5, cueStrip = null, lastToast = 0, lastMurmur = 0;
+  function tableCues() {
+    if (game.phase !== 'scene') { cueStrip = null; return; }
+    var scene = game.scenes[game.index], t = gameTime + C.DT;
+    var toasts = TM.crowd.toastsBegun(t), murmurs = Math.floor(t / MURMUR_EVERY);
+    if (cueStrip !== game.a) { cueStrip = game.a; lastToast = toasts; lastMurmur = murmurs; return; }
+    ['a', 'b'].forEach(function (side) {
+      if (!TM.crowd.tableSets[scene[side].set]) return;
+      if (toasts > lastToast) TM.audio.sfx('clink', { side: side, vol: 0.5 });
+      if (scene.id === 6 && murmurs > lastMurmur) TM.audio.sfx('murmur', { side: side, vol: 0.4 });
+    });
+    lastToast = toasts; lastMurmur = murmurs;
+  }
+
   var STEP_EVERY = 0.22;
   var stepTimer = { a: 0, b: 0 }, lastX = { a: null, b: null };
   function footsteps(side) {
@@ -176,8 +202,6 @@
     return 's' + game.scenes[game.index].id;
   }
   function tick(inp) {
-    if (inp.fullscreen) toggleFullscreen();
-    if (inp.mute) TM.audio.setMuted(!TM.audio.muted());
     var before = game.phase === 'finale' ? game.phaseT : -1;
     var events = TM.game.step(game, inp, C.DT);
     TM.audio.onEvents(events);
@@ -190,6 +214,7 @@
     blips('a');
     blips('b');
     finaleCues(before);
+    tableCues();
     gameTime += C.DT;
   }
   // Debug: ?bleed=all shows every crossing between the strips in any scene.
@@ -208,7 +233,7 @@
   // Debug: ?demo=1 plays every scene's recorded solution by itself through the
   // same tick() as keyboard input and stops at the finale; &speed=N runs N
   // steps per animation frame. It logs its progress to the console.
-  var demo = params.has('demo') ? TM.script.demo() : null;
+  var demo = params.get('demo') === '1' ? TM.script.demo() : null;
   var demoSpeed = Math.max(1, parseInt(params.get('speed'), 10) || 1);
   var demoPhase = null, demoWall0 = null;
   if (demo) {
@@ -224,19 +249,37 @@
     console.log('demo: ' + tag + ' game ' + gameTime.toFixed(2) + ' s wall ' + ((Date.now() - demoWall0) / 1000).toFixed(2) + ' s');
   }
 
+  // One failing frame must not stop the show: the next frame is requested
+  // first, the steps and the paint are guarded, and each distinct error is
+  // logged once. A failed paint can leave the canvas half-restored, so its
+  // state is reset.
+  var reported = {};
+  function report(e) {
+    var msg = String(e && e.message || e);
+    if (reported[msg]) return;
+    reported[msg] = true;
+    console.error(e);
+  }
+  function resetCanvas() {
+    if (ctx.reset) ctx.reset();
+    else canvas.width = canvas.width;
+    ctx.imageSmoothingEnabled = false;
+  }
   var acc = 0, last = null;
   function frame(now) {
+    window.requestAnimationFrame(frame);
     if (last === null) last = now;
     var r = demo && demoSpeed > 1 ? { steps: demoSpeed, acc: 0 } : TM.loop.advance(acc, (now - last) / 1000);
     last = now;
     acc = r.acc;
-    for (var i = 0; i < r.steps; i++) {
-      tick(demo ? TM.script.next(demo, game) : TM.input.sample(input));
-      if (demo) demoLog();
-    }
-    TM.audio.tick();
-    paint();
-    window.requestAnimationFrame(frame);
+    TM.loop.guard(function () {
+      for (var i = 0; i < r.steps; i++) {
+        tick(demo ? TM.script.next(demo, game) : TM.input.sample(input));
+        if (demo) demoLog();
+      }
+      TM.audio.tick();
+    }, report);
+    TM.loop.guard(paint, function (e) { report(e); resetCanvas(); });
   }
   window.requestAnimationFrame(frame);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

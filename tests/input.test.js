@@ -50,8 +50,8 @@ test('blur releases held keys', () => {
 
 test('blur clears pending one-shots (skip, restart)', () => {
   const s = I.create();
-  I.keydown(s, 'KeyN');
-  I.keydown(s, 'KeyR');
+  I.keydown(s, 'KeyN', true);
+  I.keydown(s, 'KeyR', true);
   I.blur(s);
   const r = I.sample(s);
   assert.strictEqual(r.skip, false);
@@ -70,9 +70,25 @@ test('isModified is true when ctrl, meta or alt is held, and false otherwise', (
 test('KeyN, KeyR, KeyM, KeyF are one-shot', () => {
   for (const [code, key] of [['KeyN', 'skip'], ['KeyR', 'restart'], ['KeyM', 'mute'], ['KeyF', 'fullscreen']]) {
     const s = I.create();
-    I.keydown(s, code);
-    I.keydown(s, code);
+    I.keydown(s, code, true);
+    I.keydown(s, code, true);
     assert.strictEqual(I.sample(s)[key], true, code);
     assert.strictEqual(I.sample(s)[key], false, code);
+  }
+});
+
+test('N and R act only with Shift held; M and F act plain', () => {
+  for (const [code, key] of [['KeyN', 'skip'], ['KeyR', 'restart']]) {
+    const s = I.create();
+    I.keydown(s, code);
+    assert.strictEqual(I.sample(s)[key], false, 'plain ' + code);
+    const t = I.create();
+    I.keydown(t, code, true);
+    assert.strictEqual(I.sample(t)[key], true, 'shift ' + code);
+  }
+  for (const [code, key] of [['KeyM', 'mute'], ['KeyF', 'fullscreen']]) {
+    const s = I.create();
+    I.keydown(s, code);
+    assert.strictEqual(I.sample(s)[key], true, code);
   }
 });

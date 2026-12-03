@@ -8,11 +8,15 @@
     return { held: {}, jump: false, skip: false, restart: false, mute: false, fullscreen: false };
   }
 
-  function keydown(state, code) {
+  // N and R sit beside the play keys, so they count only with Shift held.
+  var NEEDS_SHIFT = { KeyN: true, KeyR: true };
+
+  // shift: whether Shift was held when the key went down.
+  function keydown(state, code, shift) {
     if (state.held[code]) return;
     state.held[code] = true;
     if (JUMP.indexOf(code) >= 0) state.jump = true;
-    else if (ONESHOT[code]) state[ONESHOT[code]] = true;
+    else if (ONESHOT[code] && (!NEEDS_SHIFT[code] || shift)) state[ONESHOT[code]] = true;
   }
 
   function keyup(state, code) { state.held[code] = false; }

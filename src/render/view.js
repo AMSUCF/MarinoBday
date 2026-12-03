@@ -1,11 +1,8 @@
 (function (root) { var TM = root.TM = root.TM || {};
   var C = TM.C;
 
-  // Flat fallback colours for a strip whose scene has no set yet.
-  var LOOK = {
-    a: { bg: '#14204a', solid: '#c9a66b', oneway: '#e8d29a', bounce: '#e86a9a', label: '#e8d29a' },
-    b: { bg: '#3a1a3e', solid: '#8a6fd0', oneway: '#b9a6ee', bounce: '#e86a9a', label: '#b9a6ee' }
-  };
+  // Flat colours for a strip whose set is missing: never throw, just show tiles.
+  var FLAT = { bg: '#202028', solid: '#8a8a90', oneway: '#b8b8c0', bounce: '#e86a9a', label: '#ffffff' };
   var INK = '#ffffff';
   var MAX_W = 150;     // speech bubble width
   var HAT_H = 7;       // a hat adds this much above the head
@@ -138,7 +135,7 @@
       set.back(ctx, senv);
       if (side === 'b' && bleedNow.pinkBallInB) TM.bleed.ball(ctx, time, TM.draw.shift(mx, BALL_F));
       TM.draw.tiles(ctx, strip.level, set.tile);
-    } else plainTiles(ctx, strip, LOOK[side]);
+    } else plainTiles(ctx, strip, FLAT);
 
     for (i = 0; i < strip.pickups.length; i++) {
       p = strip.pickups[i];
@@ -188,20 +185,20 @@
       bbox = TM.ui.bubbleBox(says.text, who.x, who.top - 2, bo);
       used.push(bbox);
     }
-    var ink = setColor(set, 'caption', senv.look) || INK, sh = setColor(set, 'captionShadow', senv.look);
+    var ink = setColor(set, 'caption', senv.look) || INK, sh = setColor(set, 'captionShadow', senv.look), plate = setColor(set, 'captionPlate', senv.look);
     for (i = 0; i < strip.people.length; i++) {
       p = strip.people[i];
-      if (!p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, false);
+      if (!p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, plate, false);
     }
     for (i = 0; i < strip.people.length; i++) {
       p = strip.people[i];
-      if (p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, true);
+      if (p.done && p.id !== speaking) nameCaption(ctx, strip, side, p.id, ink, sh, plate, true);
     }
     if (bbox) TM.ui.paintBubble(ctx, bbox, bo);
     if (side === 'a' && game.phase === 'scene') borrowedLine(ctx, set, senv, game, scene, strip, time);
 
-    if (strip.freeze > 0) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
-    TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
+    if (strip.freeze > 0 && !frozen) TM.ui.gapCard(ctx, 1 - strip.freeze / C.GAP_FREEZE);
+    TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || FLAT.label);
     if (after) after();
     ctx.restore();
   }
@@ -275,7 +272,7 @@
   var used = [];
   // A name over a person's head; a faded one (a follower's) is left out
   // where it would overlap something already drawn.
-  function nameCaption(ctx, strip, side, id, ink, shadow, faded) {
+  function nameCaption(ctx, strip, side, id, ink, shadow, plate, faded) {
     var at = whereIs(strip, side, id);
     if (!at) return;
     var box = TM.ui.captionBox(nameOf(id), at.x, at.top - 12);
@@ -283,7 +280,7 @@
       for (var k = 0; k < used.length; k++) if (TM.ui.overlaps(box, used[k])) return;
     }
     used.push(box);
-    TM.ui.caption(ctx, nameOf(id), at.x, at.top - 12, ink, shadow, faded ? 0.5 : 1);
+    TM.ui.caption(ctx, nameOf(id), at.x, at.top - 12, ink, shadow, faded ? 0.5 : 1, plate);
   }
 
   // A set's backdrop for the title or finale, clipped to its strip.
@@ -292,7 +289,7 @@
     clipStrip(ctx, side);
     var senv = setEnv(side, scene, t, C.W / 2, null);
     if (set) set.back(ctx, senv);
-    else TM.draw.rect(ctx, 0, 0, C.W, C.STRIP_H, LOOK[side].bg);
+    else TM.draw.rect(ctx, 0, 0, C.W, C.STRIP_H, FLAT.bg);
     if (fn) fn(set, senv);
     else if (set) set.front(ctx, senv);
     ctx.restore();
@@ -381,14 +378,14 @@
     ['a', 'b'].forEach(function (side) {
       backdrop(ctx, last, side, times[side], function (set, senv) {
         if (set) TM.draw.tiles(ctx, finaleFloor(), set.tile);
-        else TM.draw.rect(ctx, 0, FINALE_FEET, C.W, C.STRIP_H - FINALE_FEET, LOOK[side].solid);
+        else TM.draw.rect(ctx, 0, FINALE_FEET, C.W, C.STRIP_H - FINALE_FEET, FLAT.solid);
         if (side === 'b' && bleedNow.pinkBallInB) TM.bleed.ball(ctx, times.b, 0);
         if (side === 'b') TM.ui.stage(ctx, lookB(last));
         lineup(ctx, photo[side], side, times[side]);
         // B's lamps and glows would fall on the backdrop sheet, so only A
         // keeps its foreground
         if (set && side === 'a') set.front(ctx, senv);
-        TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || LOOK[side].label);
+        TM.ui.label(ctx, side === 'a' ? TM.text.labelA : TM.text.labelB, 6, 6, setColor(set, 'label', senv.look) || FLAT.label);
       });
     });
     TM.draw.rect(ctx, 0, C.STRIP_H, C.W, C.DIV, '#000');

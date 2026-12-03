@@ -23,3 +23,14 @@ test('small remainders accumulate', () => {
   }
   assert.strictEqual(total, 14); // 0.24 s of frames is 14 whole steps
 });
+
+test('guard returns false when fn runs cleanly and true when it throws, passing the error on', () => {
+  let seen = null;
+  assert.strictEqual(TM.loop.guard(() => {}, () => { seen = 'x'; }), false);
+  assert.strictEqual(seen, null);
+  const boom = new Error('boom');
+  assert.strictEqual(TM.loop.guard(() => { throw boom; }, (e) => { seen = e; }), true);
+  assert.strictEqual(seen, boom);
+  assert.strictEqual(TM.loop.guard(() => { throw boom; }), true, 'no handler is fine');
+  assert.strictEqual(TM.loop.guard(() => { throw boom; }, () => { throw new Error('again'); }), true, 'a failing handler is contained');
+});

@@ -34,9 +34,11 @@
     var w = F().width(text, 1);
     return { x: Math.max(2, Math.min(C.W - 2 - w, Math.round(cx - w / 2))), y: y, w: w + 1, h: 9 };
   }
-  function caption(ctx, text, cx, y, color, shadow, strength) {
+  // plate (optional): a dark backing so the name reads over busy signage.
+  function caption(ctx, text, cx, y, color, shadow, strength, plate) {
     var x = captionBox(text, cx, y).x;
     alpha(ctx, strength === undefined ? 1 : strength, function () {
+      if (plate) alpha(ctx, 0.78, function () { R(ctx, x - 2, y - 1, F().width(text, 1) + 4, 9, plate); });
       if (shadow) F().text(ctx, text, x + 1, y + 1, shadow, 1);
       F().text(ctx, text, x, y, color || '#ffffff', 1);
     });
@@ -78,12 +80,9 @@
     return { x: bx, y: by, w: w, h: h, lines: lines, tx: tx, ty: Math.round(y) };
   }
 
-  // A small round-cornered paper bubble (A) or a square bot panel (B). Letters
-  // tick out at 30 a second; the bot panel keeps a blinking cursor.
-  function bubble(ctx, text, x, y, o) {
-    paintBubble(ctx, bubbleBox(text, x, y, o), o);
-  }
-  // Paints a bubble already laid out by bubbleBox (with the same o).
+  // Paints a bubble already laid out by bubbleBox (with the same o): a small
+  // round-cornered paper bubble (A) or a square bot panel (B). Letters tick
+  // out at 30 a second; the bot panel keeps a blinking cursor.
   function paintBubble(ctx, b, o) {
     o = o || {};
     var bot = !!o.bot, K = look(o.look);
@@ -399,7 +398,7 @@
 
   // The finale's overlays at t seconds (the view draws both line-ups first):
   // A's shutter and photo, B's banner and reload bar, the birthday line on
-  // the divider, and after four seconds the replay prompt on B's bar.
+  // the divider, and when the finale lock ends the replay prompt on B's bar.
   function finale(ctx, t, K) {
     K = look(K);
     t = Math.max(0, t || 0);
@@ -438,7 +437,7 @@
 
   TM.ui = {
     label: label, caption: caption, captionBox: captionBox, overlaps: overlaps,
-    bubbleBox: bubbleBox, bubble: bubble, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
+    bubbleBox: bubbleBox, paintBubble: paintBubble, gapCard: gapCard, reloadIcon: reloadIcon,
     shutter: shutter, reloadSweep: reloadSweep, fade: fade, title: title, finale: finale, stage: stage, ticker: ticker,
     FINALE: FINALE, FINALE_FRAME: FINALE_FRAME, SCENE_FADE: 0.5, RISER: RISER, TICKER: TICK,
     SWEEP: { seconds: SWEEP_S, band: BAND, barH: BAR_H }

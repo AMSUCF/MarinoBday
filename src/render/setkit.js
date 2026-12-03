@@ -14,7 +14,7 @@
   //       { factor: 0.04, clip: [x, y, w, h, clipFactor], draw: ... }            // seen through a window
   //     ]; },
   //     frontLayers: function (K) { return [...]; },     // optional, same shape, drawn over the play
-  //     label, caption, captionShadow, greet               // optional colours for the view's text,
+  //     label, caption, captionShadow, captionPlate // optional colours for the view's text,
   //                                                        // each one colour or { paper, corp, term }
   //     dress: true                                        // B sets: the look's corner dressing
   //   });
@@ -139,7 +139,7 @@
       },
       front: function (ctx, env) { var b = built(env.look); run(ctx, env, b.K, b.front); }
     };
-    ['label', 'caption', 'captionShadow', 'greet'].forEach(function (k) { if (spec[k]) set[k] = spec[k]; });
+    ['label', 'caption', 'captionShadow', 'captionPlate'].forEach(function (k) { if (spec[k]) set[k] = spec[k]; });
     TM.sets[name] = set;
     return set;
   }

@@ -223,23 +223,41 @@ test('restart rebuilds the scene without duplicating crowd members', () => {
   assert.deepStrictEqual(g.crowdA, ['ann', 'bob']);
 });
 
-test('finale ignores jump for 4 seconds, then reloads to title with empty crowds', () => {
+test('finale ignores jump until the lock ends, then reloads to title with empty crowds', () => {
+  assert.strictEqual(TM.game.FINALE_LOCK, 18);
   const g = begin([easy(1, 'ann', 'amy')]);
   finish(g);
   frames(g, IDLE, Math.round(C.OUTRO * 60));
   assert.strictEqual(g.phase, 'finale');
-  const ev = frames(g, JUMP, 4 * 60 - 1);
+  const ev = frames(g, JUMP, Math.round(17.9 * 60));
   assert.deepStrictEqual(ev, []);
   assert.strictEqual(g.phase, 'finale');
-  const last = TM.game.step(g, JUMP, C.DT);
-  assert.deepStrictEqual(last, [{ type: 'reload' }]);
+  const ev2 = frames(g, JUMP, 6);
+  assert.deepStrictEqual(ev2, [{ type: 'reload' }]);
   assert.strictEqual(g.phase, 'title');
   assert.deepStrictEqual(g.crowdA, []);
   assert.deepStrictEqual(g.crowdB, []);
   assert.strictEqual(g.index, 0);
-  // and the game can be played again from scene 0
-  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }]);
+});
+
+test('after a reload the title ignores jump for a second, then scene 1 starts', () => {
+  const g = begin([easy(1, 'ann', 'amy')]);
+  finish(g);
+  frames(g, IDLE, Math.round(C.OUTRO * 60));
+  frames(g, IDLE, TM.game.FINALE_LOCK * 60);
+  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'reload' }]);
+  frames(g, IDLE, 30 - 1);
+  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [], '0.5 s after the reload');
+  assert.strictEqual(g.phase, 'title');
+  frames(g, IDLE, 28);
+  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [], 'just before 1.0 s');
+  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }], 'at 1.0 s');
   assert.deepStrictEqual(g.a.crowd, []);
+});
+
+test('the very first title takes jump at once', () => {
+  const g = TM.game.create([easy(1, 'ann', 'amy')]);
+  assert.deepStrictEqual(TM.game.step(g, JUMP, C.DT), [{ type: 'sceneStart', index: 0 }]);
 });
 
 test('scene start makes the first person on each side speak their greet line', () => {
@@ -351,7 +369,7 @@ test('finale photo lists all 10 people on A (Mark included) and all 10 agents pl
   assert.strictEqual(g.photo.b[5], 'mark');
   assert.deepStrictEqual(g.photo.b.filter(id => id !== 'mark').sort(), castB.slice().sort());
   assert.deepStrictEqual(g.says, { a: null, b: null });
-  // reload clears it
+  frames(g, IDLE, TM.game.FINALE_LOCK * 60);
   frames(g, IDLE, 4 * 60);
   TM.game.step(g, JUMP, C.DT);
   assert.strictEqual(g.phase, 'title');
