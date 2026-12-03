@@ -175,12 +175,12 @@
   // Scene 7, Old Montreal to Chinatown in the low sun: warm, full and
   // conclusive, in D, with a walking bass and a modem countermelody.
   tune('s7', { bpm: 88, beats: 4, bars: 8 }, [
-    ['reed', 'f#5/1.5 e5/0.5 d5/1 a4 | e5/1.5 d5/0.5 c#5/2 | d5/1 f#5 b5/1.5 a5/0.5 | g5/1.5 f#5/0.5 e5/2 |' +
-      ' f#5/1.5 e5/0.5 d5/1 f#5 | g5/1 b5 a5 g5 | d5/1 g5 e5 c#5 | d5/4'],
+    ['reed', 'a4/1 d5/0.5 e5/0.5 f#5/1.5 a5/0.5 | g5/1.5 e5/0.5 c#5/1 e5/1 | d5/1 f#5 b5/1.5 a5/0.5 | g5/1.5 f#5/0.5 e5/2 |' +
+      ' a4/1 d5/0.5 e5/0.5 f#5/1 a5/1 | g5/1 b5 a5 g5 | d5/1 g5 e5 c#5 | d5/4'],
     ['bell', 'd6/4 | r/4 | b5/4 | r/4 | a5/4 | r/4 | r/4 | d6/4']
   ], [
     ['pad', 'd3+f#3+a3/4 | c#3+e3+a3 | d3+f#3+b3 | d3+g3+b3 | d3+f#3+a3 | e3+g3+b3 | d3+g3+b3/2 c#3+e3+a3 | d3+f#3+a3/4'],
-    ['bass', 'd2/1 e2 f#2 a2 | c#2 e2 a2 c#3 | b2 a2 f#2 d2 | g2 a2 b2 g2 | d3 c#3 b2 a2 | e2 f#2 g2 e2 | g2 b2 a2 c#3 | d3/2 a2/1 d2'],
+    ['bass', 'd2/1 e2 f#2 a2 | c#2 e2 a2 c#3 | b2 a2 f#2 d2 | g2 a2 b2 g2 | d3 a2 f#2 a2 | e2 f#2 g2 e2 | g2 b2 a2 c#3 | d3/2 a2/1 d2'],
     ['modem', 'd4/2 f#4 | e4 a4 | f#4 d4 | b3 d4 | a3 d4 | e4 g4 | d4/1 b3 c#4/2 | d4/4']
   ]);
 
@@ -259,7 +259,7 @@
     var t = TUNES[p.key];
     var from = Math.max(p.done, p.start, now - LATE), to = Math.min(hi, p.stop);
     if (to > from) {
-      var notes = notesBetween(p.key, from - p.origin, to - p.origin);
+      var notes = A.notesBetween(p.key, from - p.origin, to - p.origin);
       for (var i = 0; i < notes.length; i++) {
         var n = notes[i], at = p.origin + n.t;
         var midi = t.wobble ? n.midi + t.wobble * Math.sin(n.t * 2.3) : n.midi;
@@ -280,20 +280,24 @@
 
   // Switches to a tune. The old tune keeps playing, fading, up to its next
   // bar line if that is within a second (otherwise its next beat), and the new
-  // tune starts there, fading in over a second.
+  // tune starts there, fading in over a second. Notes already handed to the
+  // engine cannot be taken back, so the switch is never earlier than the end
+  // of what the old tune has scheduled (at most now + LOOKAHEAD).
   function music(key) {
     if (!TUNES[key]) return;
     var cur = plays[plays.length - 1];
     if (cur && cur.key === key) return;
     var now = A.now(), at = now + LEAD;
     if (cur) {
-      if (cur.start >= at) {
-        at = cur.start;
+      if (cur.start >= at && cur.done <= cur.start) {
+        at = cur.start;                 // a change still waiting, nothing of it queued yet
         plays.pop();
       } else {
+        var base = Math.max(at, cur.done);
         var spb = 60 / TUNES[cur.key].bpm, bar = TUNES[cur.key].beats * spb;
-        var next = cur.origin + Math.ceil((at - cur.origin) / bar) * bar;
-        at = next - now <= FADE ? next : cur.origin + Math.ceil((at - cur.origin) / spb) * spb;
+        var nextBar = cur.origin + Math.ceil((base - cur.origin) / bar) * bar;
+        var nextBeat = cur.origin + Math.ceil((base - cur.origin) / spb) * spb;
+        at = nextBar - now <= FADE ? nextBar : nextBeat - now <= FADE ? nextBeat : base;
       }
       plays.forEach(function (p) {
         if (at < p.stop) { p.stop = at; p.fadeFrom = now; }

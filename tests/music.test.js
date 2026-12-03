@@ -13,11 +13,21 @@ function freshStub(A) {
   A.init(stub.Cls);
   return stub;
 }
+const LOOKAHEAD = 0.25;
+// Every start a tick makes lies in [now, now + look-ahead].
+function assertWindow(made, now) {
+  for (const s of made) {
+    assert.ok(s.started[0] >= now - 1e-9, 'nothing starts in the past: ' + (s.started[0] - now));
+    assert.ok(s.started[0] <= now + LOOKAHEAD + 0.001, 'nothing starts beyond the look-ahead: ' + (s.started[0] - now));
+  }
+}
 function run(A, stub, seconds) {
   for (let i = 0; i < Math.round(seconds * 60); i++) {
     clock += 1 / 60;
     stub.ctx.currentTime = clock;
+    const before = stub.sources().length;
     A.tick();
+    assertWindow(stub.sources().slice(before), clock);
   }
 }
 
@@ -125,7 +135,62 @@ test('a long gap between ticks schedules only the look-ahead window, never late 
   A.tick();
   const made = stub.sources().slice(before);
   assert.ok(made.length > 0 && made.length < 40, 'a small window of notes, got ' + made.length);
-  for (const s of made) assert.ok(s.started[0] >= clock - 1e-9, 'nothing starts in the past');
+  assertWindow(made, clock);
+});
+
+// Records every note the scheduler plays as { key, at }: play() asks
+// notesBetween for one tune's window and then voices exactly those notes.
+function recordNotes(A) {
+  const log = [], origNB = A.notesBetween, origV = Object.assign({}, A.VOICES);
+  let key = null;
+  A.notesBetween = function (k, t0, t1) { key = k; return origNB(k, t0, t1); };
+  for (const v of Object.keys(origV)) {
+    A.VOICES[v] = function (midi, t0, dur, pan, level) { log.push({ key, at: A.now() + t0 }); return origV[v](midi, t0, dur, pan, level); };
+  }
+  return { log, restore() { A.notesBetween = origNB; Object.assign(A.VOICES, origV); } };
+}
+
+test('a tune change never overlaps notes the old tune already queued, and lands within a second', () => {
+  const A = loadAll().audio;
+  const stub = freshStub(A);
+  const rec = recordNotes(A);
+  try {
+    A.music('s1');
+    run(A, stub, 1.5);                 // whatever played before has finished by now
+    rec.log.length = 0;
+    run(A, stub, 0.8);
+    const calledAt = clock;
+    A.music('s2');
+    run(A, stub, 3);
+    const oldStarts = rec.log.filter(n => n.key === 's1').map(n => n.at);
+    const newStarts = rec.log.filter(n => n.key === 's2').map(n => n.at);
+    assert.ok(oldStarts.length > 0 && newStarts.length > 0);
+    const firstNew = Math.min(...newStarts);
+    assert.ok(firstNew - calledAt <= 1 + 1e-9, 'the new tune starts within 1 s, took ' + (firstNew - calledAt));
+    for (const t of oldStarts) assert.ok(t < firstNew - 1e-9, 'old note at ' + (t - calledAt) + ' s overlaps the new tune at ' + (firstNew - calledAt));
+  } finally {
+    rec.restore();
+  }
+});
+
+test('a suspended context schedules nothing, and resuming brings no burst', () => {
+  const A = loadAll().audio;
+  const stub = freshStub(A);
+  A.music('s5');
+  run(A, stub, 1);
+  stub.ctx.state = 'suspended';         // a suspended context's clock stands still
+  const before = stub.sources().length;
+  for (let i = 0; i < 120; i++) A.tick();
+  assert.strictEqual(stub.sources().length, before, 'nothing scheduled while suspended');
+  stub.ctx.state = 'running';
+  clock += 1 / 60;
+  stub.ctx.currentTime = clock;
+  A.tick();
+  const made = stub.sources().slice(before);
+  assert.ok(made.length < 40, 'no burst, got ' + made.length);
+  assertWindow(made, clock);
+  run(A, stub, 2);
+  assert.ok(stub.sources().length > before, 'music carries on after resuming');
 });
 
 test('muted music schedules nothing, and unmuting brings it back', () => {
