@@ -31,12 +31,12 @@ test('every person id exists in TM.cast on the matching side, with greet and tha
   }
 });
 
-test('the two sides of a scene differ in at least 2 and at most 40 tile cells', () => {
+test('the two sides of a scene differ in at least 6 and at most 40 tile cells', () => {
   for (const s of TM.scenes) {
     const a = TM.level.parse(s.a.rows).tiles, b = TM.level.parse(s.b.rows).tiles;
     let diff = 0;
     for (let r = 0; r < C.ROWS; r++) for (let c = 0; c < C.COLS; c++) if (a[r][c] !== b[r][c]) diff++;
-    assert.ok(diff >= 2 && diff <= 40, `scene ${s.id} differs in ${diff} cells`);
+    assert.ok(diff >= 6 && diff <= 40, `scene ${s.id} differs in ${diff} cells`);
   }
 });
 
@@ -60,6 +60,36 @@ test("each scene's solution finishes both strips before the assist", () => {
     assert.ok(!g.assist, `scene ${s.id} needed the assist`);
     assert.ok(frames / 60 <= 34, `scene ${s.id} solution took ${frames / 60} s`);
   });
+});
+
+function solveFrames(s, i) {
+  const g = begun(i);
+  let frames = 0;
+  for (const input of parseScript(s.solution)) {
+    if (g.phase !== 'scene') break;
+    TM.game.step(g, input, C.DT);
+    frames++;
+  }
+  return { g, frames };
+}
+
+test("each solution takes between its scene's minimum and maximum time", () => {
+  TM.scenes.forEach((s, i) => {
+    const [lo, hi] = s.time || [14, 26];
+    const { g, frames } = solveFrames(s, i);
+    assert.notStrictEqual(g.phase, 'scene', 'scene ' + s.id + ' not finished by its solution');
+    const secs = frames / 60;
+    assert.ok(secs >= lo && secs <= hi, 'scene ' + s.id + ' solution takes ' + secs.toFixed(1) + ' s, wanted ' + lo + '-' + hi);
+  });
+});
+
+test('each side uses at least three distinct platform rows', () => {
+  for (const s of TM.scenes) {
+    for (const side of ['a', 'b']) {
+      const rows = s[side].rows.filter(r => /[#=o]/.test(r)).length;
+      assert.ok(rows >= 3, 'scene ' + s.id + ' side ' + side + ' uses ' + rows + ' rows');
+    }
+  }
 });
 
 test('each scene finishes with no input at all within 48 seconds', () => {
